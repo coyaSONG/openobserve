@@ -289,6 +289,7 @@ const {
   refresh: refreshRuns,
   setFilter: setRunsFilter,
   setPagination: setRunsPagination,
+  resolveEvaluatorSpanId,
 } = useQualityRuns(selectedConfig, dateWindowRef, agentFilterRef, detailScope);
 
 const numericThreshold = computed(() => {
@@ -395,8 +396,9 @@ function clearSelection() {
   router.replace({ name: route.name as string, query }).catch(() => {});
 }
 
-function openEvaluationRun(run: QualityRunRow) {
+async function openEvaluationRun(run: QualityRunRow) {
   if (!run.evaluatorTraceId) return;
+  const evaluatorSpanId = await resolveEvaluatorSpanId(run);
   const timestampUs = run.timestampMs > 0 ? run.timestampMs * 1000 : 0;
   const query: Record<string, any> = {
     stream: "_evaluator",
@@ -407,12 +409,13 @@ function openEvaluationRun(run: QualityRunRow) {
     to: timestampUs ? timestampUs + 3_600_000_000 : props.dateWindow.endUs,
     org_identifier: route.query.org_identifier,
   };
-  if (run.evaluatorSpanId) query.span_id = run.evaluatorSpanId;
-  const routeTarget = router.resolve({
-    name: "traceDetails",
-    query,
-  });
-  window.open(routeTarget.href, "_blank", "noopener,noreferrer");
+  if (evaluatorSpanId) query.span_id = evaluatorSpanId;
+  router
+    .push({
+      name: "traceDetails",
+      query,
+    })
+    .catch(() => {});
 }
 
 // ODrawer drives its `:open` via the presence of a selected config. Opening

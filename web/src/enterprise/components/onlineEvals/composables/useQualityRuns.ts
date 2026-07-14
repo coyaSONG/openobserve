@@ -92,6 +92,10 @@ interface RawQualityRunCounts {
   unhealthy_count?: number | string | null;
 }
 
+interface RawEvaluatorSpanLookupRow {
+  span_id?: string | null;
+}
+
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
 
@@ -190,6 +194,20 @@ export function buildQualityRunsSql(
     `WHERE ${where}`,
     "ORDER BY _timestamp DESC, id DESC",
     `LIMIT ${safePageSize} OFFSET ${offset}`,
+  ].join("\n");
+}
+
+export function buildEvaluatorSpanLookupSql(
+  evaluatorTraceId: string,
+  scoreId: string,
+): string {
+  return [
+    "SELECT span_id",
+    'FROM "_evaluator"',
+    `WHERE CAST(trace_id AS VARCHAR) = '${escapeSqlString(evaluatorTraceId)}'`,
+    `  AND CAST(attributes_score_id AS VARCHAR) = '${escapeSqlString(scoreId)}'`,
+    "ORDER BY _timestamp DESC",
+    "LIMIT 1",
   ].join("\n");
 }
 
@@ -417,6 +435,29 @@ export function useQualityRuns(
     await refresh();
   }
 
+  async function resolveEvaluatorSpanId(run: QualityRunRow): Promise<string> {
+    if (run.evaluatorSpanId) return run.evaluatorSpanId;
+    if (!run.evaluatorTraceId || !run.id) return "";
+
+    const timestampUs = run.timestampMs > 0 ? run.timestampMs * 1000 : 0;
+    const { startUs, endUs } = dateWindow.value;
+    try {
+      const hits = (await executeQuery(
+        buildEvaluatorSpanLookupSql(run.evaluatorTraceId, run.id),
+        timestampUs ? Math.max(0, timestampUs - 60_000_000) : startUs,
+        timestampUs ? timestampUs + 3_600_000_000 : endUs,
+        "traces",
+      )) as RawEvaluatorSpanLookupRow[];
+      return String(hits[0]?.span_id ?? "");
+    } catch (caughtError) {
+      console.warn(
+        "[QualityDetail:scores] evaluator span lookup failed:",
+        caughtError,
+      );
+      return "";
+    }
+  }
+
   watch(
     () => [
       selectedConfig.value ? entityId(selectedConfig.value) : "",
@@ -441,5 +482,6 @@ export function useQualityRuns(
     refresh,
     setFilter,
     setPagination,
+    resolveEvaluatorSpanId,
   };
 }

@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import type { ScoreConfig } from "@/services/online-evals.service";
 import {
+  buildEvaluatorSpanLookupSql,
   buildQualityRunsCountSql,
   buildQualityRunsSql,
   mapQualityRunRow,
@@ -76,6 +77,16 @@ describe("Quality score SQL", () => {
       "COUNT(CASE WHEN value_numeric < 0.8 THEN 1 END)",
     );
     expect(countsSql).toContain("COUNT(*) AS all_count");
+  });
+
+  it("builds a targeted evaluator-span lookup without joining the runs table", () => {
+    const sql = buildEvaluatorSpanLookupSql("trace-'one", "score-'one");
+
+    expect(sql).toContain('FROM "_evaluator"');
+    expect(sql).toContain("trace-''one");
+    expect(sql).toContain("score-''one");
+    expect(sql).toContain("attributes_score_id");
+    expect(sql).toContain("LIMIT 1");
   });
 });
 
@@ -209,5 +220,32 @@ describe("useQualityRuns", () => {
       agentId: "support-agent",
       health: "healthy",
     });
+  });
+
+  it("resolves the evaluator child span from the score id on row activation", async () => {
+    mockExecuteQuery.mockResolvedValueOnce([{ span_id: "evaluator-span-1" }]);
+    const { resolveEvaluatorSpanId } = useQualityRuns(
+      ref<ScoreConfig | null>(numericConfig),
+      ref({ startUs: 100, endUs: 200 }),
+    );
+    const run = mapQualityRunRow(
+      {
+        _timestamp: 1_784_006_837_417_547,
+        id: "score-1",
+        evaluator_trace_id: "evaluator-trace-1",
+        value_numeric: 0.95,
+      },
+      numericConfig,
+    );
+
+    await expect(resolveEvaluatorSpanId(run)).resolves.toBe("evaluator-span-1");
+    expect(mockExecuteQuery).toHaveBeenCalledWith(
+      expect.stringContaining("attributes_score_id"),
+      1_784_006_777_418_000,
+      1_784_010_437_418_000,
+      "traces",
+    );
+    expect(mockExecuteQuery.mock.calls[0][0]).toContain("evaluator-trace-1");
+    expect(mockExecuteQuery.mock.calls[0][0]).toContain("score-1");
   });
 });
