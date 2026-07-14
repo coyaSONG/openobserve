@@ -343,6 +343,8 @@
     }
   },
   "common": {
+    "play": "Play",
+    "pause": "Pause",
     "close": "Close",
     "cancel": "Cancel",
     "ok": "OK",
@@ -835,6 +837,9 @@
     "keyboardShortcuts": "Keyboard Shortcuts"
   },
   "rum": {
+    "noSessionReplay": "No session replay available",
+    "seek": "Seek",
+    "playbackSpeed": "Playback speed",
     "title": "Real User Monitoring",
     "issueColumn": "Issue",
     "trendColumn": "Trend",

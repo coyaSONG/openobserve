@@ -919,6 +919,11 @@ fn extract_rum_token(
     headers
         .get("oo-api-key")
         .or_else(|| headers.get("o2-api-key"))
+        // DEV-ONLY: also accept the upstream Datadog mobile SDK's `DD-API-KEY` header
+        // so an un-rebranded native binary can authenticate during local mobile RUM
+        // testing. REMOVE before shipping — the OpenObserve native fork rebrands this
+        // header to `oo-api-key`, at which point this line is unnecessary.
+        .or_else(|| headers.get("dd-api-key"))
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_owned())
 }
