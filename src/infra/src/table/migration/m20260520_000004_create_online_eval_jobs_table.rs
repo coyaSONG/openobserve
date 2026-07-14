@@ -105,12 +105,20 @@ fn create_online_eval_jobs_table_statement() -> TableCreateStatement {
                 .not_null(),
         )
         .col(
+            ColumnDef::new(OnlineEvalJobs::TargetScope)
+                .string_len(50)
+                .not_null()
+                .default("span"),
+        )
+        .col(
             ColumnDef::new(OnlineEvalJobs::FilterCondition)
                 .json()
                 .not_null(),
         )
         .col(ColumnDef::new(OnlineEvalJobs::Scorers).json().not_null())
         .col(ColumnDef::new(OnlineEvalJobs::InputMapping).json().null())
+        .col(ColumnDef::new(OnlineEvalJobs::TraceConfig).json().null())
+        .col(ColumnDef::new(OnlineEvalJobs::SessionConfig).json().null())
         .col(
             ColumnDef::new(OnlineEvalJobs::SamplingMode)
                 .string_len(50)
@@ -160,9 +168,12 @@ enum OnlineEvalJobs {
     Description,
     Stream,
     StreamType,
+    TargetScope,
     FilterCondition,
     Scorers,
     InputMapping,
+    TraceConfig,
+    SessionConfig,
     SamplingMode,
     SamplingValue,
     Status,

@@ -66,6 +66,16 @@ struct BatchBuffer {
 }
 
 #[cfg(feature = "enterprise")]
+fn eval_sampling_key(record: &json::Value, idx: usize) -> String {
+    record
+        .get("span_id")
+        .and_then(|v| v.as_str())
+        .or_else(|| record.get("trace_id").and_then(|v| v.as_str()))
+        .map(str::to_owned)
+        .unwrap_or_else(|| idx.to_string())
+}
+
+#[cfg(feature = "enterprise")]
 fn should_sample_eval_record(record: &json::Value, idx: usize, sampling_rate: f64) -> bool {
     if sampling_rate >= 1.0 {
         return true;
@@ -74,12 +84,7 @@ fn should_sample_eval_record(record: &json::Value, idx: usize, sampling_rate: f6
         return false;
     }
 
-    let sample_key = record
-        .get("trace_id")
-        .and_then(|v| v.as_str())
-        .or_else(|| record.get("span_id").and_then(|v| v.as_str()))
-        .map(str::to_owned)
-        .unwrap_or_else(|| idx.to_string());
+    let sample_key = eval_sampling_key(record, idx);
 
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     sample_key.hash(&mut hasher);
@@ -924,6 +929,7 @@ async fn process_llm_evaluation_node(
         {
             let eval_run_id = config::ider::generate();
             ctx.eval_run_id = Some(eval_run_id.clone());
+            ctx.job_version = params.job_version;
             ctx.sampling_rate = Some(params.sampling_rate);
             let sampled = should_sample_eval_record(&item.record, item.idx, params.sampling_rate);
             ctx.sampled = Some(sampled);
@@ -934,8 +940,14 @@ async fn process_llm_evaluation_node(
                         crate::service::llm_evaluations::evaluator_trace::EvaluatorTraceInput {
                             org_id: ctx.org_id.clone(),
                             evaluator_trace_id: ctx.evaluator_trace_id.clone(),
+                            evaluator_span_id: None,
+                            parent_span_id: None,
+                            is_root: false,
+                            target_scope: ctx.target_scope.clone(),
+                            target_id: ctx.target_id.clone(),
                             target_span_id: ctx.span_id.clone(),
                             target_trace_id: ctx.trace_id.clone(),
+                            target_session_id: ctx.session_id.clone(),
                             target_stream: ctx.source_stream.clone(),
                             target_stream_type: ctx.source_stream_type.clone(),
                             target_agent_name: ctx.agent_name.clone(),
@@ -944,9 +956,13 @@ async fn process_llm_evaluation_node(
                             scorer_version: None,
                             scorer_type: None,
                             job_id: ctx.job_id.clone(),
+                            job_version: ctx.job_version.map(|version| version.to_string()),
                             score_config_id: None,
                             score_config_version: None,
                             eval_run_id: Some(eval_run_id),
+                            task_id: None,
+                            score_id: None,
+                            evaluation_key: None,
                             provider_id: None,
                             provider_name: None,
                             provider_type: None,
@@ -986,9 +1002,11 @@ async fn process_llm_evaluation_node(
                 pipeline_name: metadata.pipeline_name.clone(),
                 node_idx: metadata.node_idx,
                 ctx,
+                job_version: params.job_version,
+                input_mapping: params.input_mapping.clone(),
                 scorer_refs: scorer_refs.clone(),
             };
-            if let Err(e) = o2_enterprise::enterprise::llm_evaluations::eval_jobs::async_executor::enqueue_span_observation(observation) {
+            if let Err(e) = o2_enterprise::enterprise::llm_evaluations::eval_jobs::async_executor::enqueue_span_observation(observation).await {
                 o2_enterprise::enterprise::llm_evaluations::eval_jobs::async_executor::log_enqueue_error(
                     &metadata.pipeline_name,
                     metadata.node_idx,
@@ -2046,6 +2064,8 @@ mod tests {
                         sampling_rate: 1.0,
                         scorers: Vec::new(),
                         job_id: Some("job-1".to_string()),
+                        job_version: Some(1),
+                        input_mapping: None,
                     },
                 ),
                 children: Vec::new(),
@@ -2073,6 +2093,8 @@ mod tests {
             sampling_rate: 1.0,
             scorers: Vec::new(),
             job_id: Some("job-1".to_string()),
+            job_version: Some(1),
+            input_mapping: None,
         };
         let metadata = ProcessMetadata {
             pipeline_id: "pipeline-1".to_string(),
@@ -2117,6 +2139,26 @@ mod tests {
 
         assert_eq!(count, 1);
         assert!(child_rx.try_recv().is_err());
+    }
+
+    #[cfg(feature = "enterprise")]
+    #[test]
+    fn test_llm_eval_sampling_prefers_span_identity() {
+        let first_span = json::json!({
+            "span_id": "span-a",
+            "trace_id": "same-trace",
+        });
+        let second_span = json::json!({
+            "span_id": "span-b",
+            "trace_id": "same-trace",
+        });
+        let trace_only = json::json!({
+            "trace_id": "same-trace",
+        });
+
+        assert_eq!(eval_sampling_key(&first_span, 0), "span-a");
+        assert_eq!(eval_sampling_key(&second_span, 0), "span-b");
+        assert_eq!(eval_sampling_key(&trace_only, 99), "same-trace");
     }
 
     #[test]

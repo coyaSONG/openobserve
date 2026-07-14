@@ -1,8 +1,12 @@
 <template>
   <div class="mb-4">
     <div class="flex flex-col gap-0.5 mb-2">
-      <span class="text-xs font-semibold text-text-primary">{{ t("onlineEvals.job.filter.title") }}</span>
-      <span class="text-[11.5px] text-text-secondary">{{ t("onlineEvals.job.filter.hint") }}</span>
+      <span class="text-xs font-semibold text-text-primary">{{
+        t("onlineEvals.job.filter.title")
+      }}</span>
+      <span class="text-[11.5px] text-text-secondary">{{
+        t(`onlineEvals.job.filter.hint.${targetScope}`)
+      }}</span>
     </div>
     <div class="job-filter__group min-w-0">
       <FilterGroup
@@ -33,8 +37,10 @@ import {
   type V2Group,
 } from "@/utils/alerts/alertDataTransforms";
 import { DEFAULT_JOB_STREAM_FIELDS } from "../../utils/defaultStreamFields";
+import type { EvalTargetScope } from "@/services/online-evals.service";
 
 const props = defineProps<{
+  targetScope: EvalTargetScope;
   group: V2Group;
 }>();
 
@@ -46,7 +52,9 @@ const { t } = useI18n();
 
 const streamFields = computed(() => DEFAULT_JOB_STREAM_FIELDS);
 const streamFieldsMap = computed(() =>
-  Object.fromEntries(streamFields.value.map((field) => [field.value, { type: field.type }])),
+  Object.fromEntries(
+    streamFields.value.map((field) => [field.value, { type: field.type }]),
+  ),
 );
 
 function handleUpdate(updatedGroup: any) {
@@ -67,7 +75,7 @@ function handleInputUpdate() {
 </script>
 
 <style>
-.job-filter__group  .el-border {
+.job-filter__group .el-border {
   width: 100%;
   max-width: 100%;
   margin-left: 0 !important;

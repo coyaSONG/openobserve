@@ -34,6 +34,7 @@ pub mod destinations;
 pub mod distinct_values;
 pub mod enrichment_table_urls;
 pub mod enrichment_tables;
+pub mod evaluation_watermarks;
 pub mod entity;
 pub mod folders;
 pub mod gen_ai_agents;

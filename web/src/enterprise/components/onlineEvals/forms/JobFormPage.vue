@@ -1,5 +1,8 @@
 ﻿<template>
-  <form class="job-form flex flex-col flex-1 min-h-0 gap-2.5" @submit.prevent="save(false)">
+  <form
+    class="job-form flex flex-col flex-1 min-h-0 gap-2.5"
+    @submit.prevent="save(false)"
+  >
     <AppPageHeader
       :back="{
         label: t('onlineEvals.job.backTo'),
@@ -11,7 +14,11 @@
     >
       <template #title>
         <span data-test="job-form-title">
-          {{ mode === "create" ? t("onlineEvals.job.createTitle") : t("onlineEvals.job.editTitle") }}
+          {{
+            mode === "create"
+              ? t("onlineEvals.job.createTitle")
+              : t("onlineEvals.job.editTitle")
+          }}
         </span>
       </template>
       <template #actions>
@@ -28,121 +35,243 @@
     </AppPageHeader>
 
     <div class="job-form__body flex-1 min-h-0 overflow-hidden flex gap-2">
-      <div class="job-form__main flex-[6.5] min-w-0 min-h-0 overflow-auto flex flex-col gap-2 p-2">
+      <div
+        class="job-form__main flex-[6.5] min-w-0 min-h-0 overflow-auto flex flex-col gap-2 p-2"
+      >
         <!-- Target -->
-        <section class="card-container border border-(--color-dialog-header-border,var(--o2-border)) rounded-md overflow-hidden shrink-0">
-          <div class="flex items-center py-[10px] px-3 border-b border-(--color-border-default,var(--o2-border))">
-            <div class="w-[3px] h-4 rounded-[2px] mr-2 shrink-0 bg-(--q-primary)" />
-            <span class="text-[13px] font-semibold tracking-[0.01em] text-(--color-text-primary,currentColor)">{{ t("onlineEvals.job.targetSection") }}</span>
+        <section
+          class="card-container border border-(--color-dialog-header-border,var(--o2-border)) rounded-md overflow-hidden shrink-0"
+        >
+          <div
+            class="flex items-center py-[10px] px-3 border-b border-(--color-border-default,var(--o2-border))"
+          >
+            <div
+              class="w-[3px] h-4 rounded-[2px] mr-2 shrink-0 bg-(--q-primary)"
+            />
+            <span
+              class="text-[13px] font-semibold tracking-[0.01em] text-(--color-text-primary,currentColor)"
+              >{{ t("onlineEvals.job.targetSection") }}</span
+            >
           </div>
           <div class="flex flex-col gap-3 py-3.5 px-4">
-          <div class="job-field">
-            <label class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1">
-              {{ t("onlineEvals.job.nameLabel") }}
-              <span class="text-(--o2-status-error-text) ml-0.5">*</span>
-              <OIcon v-if="mode === 'edit'" name="lock" size="xs" class="ml-1.5 text-(--color-text-secondary,var(--o2-text-secondary))" />
-            </label>
-            <OInput
-              v-model.trim="form.name"
-              :placeholder="t('onlineEvals.job.namePlaceholder')"
-              size="sm"
-              :disabled="mode === 'edit'"
-              data-test="job-form-name-input"
-            />
-          </div>
+            <div class="job-field">
+              <label
+                class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1"
+              >
+                {{ t("onlineEvals.job.nameLabel") }}
+                <span class="text-(--o2-status-error-text) ml-0.5">*</span>
+                <OIcon
+                  v-if="mode === 'edit'"
+                  name="lock"
+                  size="xs"
+                  class="ml-1.5 text-(--color-text-secondary,var(--o2-text-secondary))"
+                />
+              </label>
+              <OInput
+                v-model.trim="form.name"
+                :placeholder="t('onlineEvals.job.namePlaceholder')"
+                size="sm"
+                :disabled="mode === 'edit'"
+                data-test="job-form-name-input"
+              />
+            </div>
 
-          <div class="job-field">
-            <label class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1">
-              {{ t("onlineEvals.job.streamLabel") }}
-              <span class="text-(--o2-status-error-text) ml-0.5">*</span>
-              <OIcon v-if="mode === 'edit'" name="lock" size="xs" class="ml-1.5 text-(--color-text-secondary,var(--o2-text-secondary))" />
-            </label>
-            <OSelect
-              v-model="form.stream"
-              :options="streamOptions"
-              :placeholder="t('onlineEvals.job.streamPlaceholder')"
-              size="md"
-              :disabled="mode === 'edit'"
-              data-test="job-form-stream-select"
-            />
-          </div>
+            <div class="job-field">
+              <label
+                class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1"
+              >
+                {{ t("onlineEvals.job.streamLabel") }}
+                <span class="text-(--o2-status-error-text) ml-0.5">*</span>
+                <OIcon
+                  v-if="mode === 'edit'"
+                  name="lock"
+                  size="xs"
+                  class="ml-1.5 text-(--color-text-secondary,var(--o2-text-secondary))"
+                />
+              </label>
+              <OSelect
+                v-model="form.stream"
+                :options="streamOptions"
+                :placeholder="t('onlineEvals.job.streamPlaceholder')"
+                size="md"
+                :disabled="mode === 'edit'"
+                data-test="job-form-stream-select"
+              />
+            </div>
 
-          <div class="job-field job-field--desc">
-            <label class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1">{{ t("onlineEvals.job.descriptionLabel") }}</label>
-            <OInput
-              v-model.trim="form.description"
-              type="textarea"
-              :placeholder="t('onlineEvals.job.descriptionPlaceholder')"
-              size="sm"
-              :rows="3"
-              data-test="job-form-description-input"
-            />
-          </div>
+            <div class="job-field">
+              <label
+                class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1"
+              >
+                {{ t("onlineEvals.job.targetScopeLabel") }}
+                <span class="text-(--o2-status-error-text) ml-0.5">*</span>
+              </label>
+              <OSelect
+                v-model="form.targetScope"
+                :options="targetScopeOptions"
+                size="md"
+                data-test="job-form-target-scope-select"
+              />
+              <div
+                class="job-field__help text-[11.5px] text-(--color-text-secondary,var(--o2-text-secondary)) mt-1"
+              >
+                {{ t(`onlineEvals.job.targetScopeHelp.${form.targetScope}`) }}
+              </div>
+            </div>
+
+            <div
+              v-if="form.targetScope !== 'span'"
+              class="job-field-row grid grid-cols-2 max-[1100px]:grid-cols-1 gap-[14px]"
+            >
+              <div class="job-field">
+                <label
+                  class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1"
+                >
+                  {{ t("onlineEvals.job.idleWindowLabel") }}
+                </label>
+                <OInput
+                  v-model.number="form.idleWindowSecs"
+                  type="number"
+                  size="sm"
+                  min="1"
+                  data-test="job-form-idle-window-input"
+                />
+              </div>
+              <div class="job-field">
+                <label
+                  class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1"
+                >
+                  {{ t("onlineEvals.job.maxAgeLabel") }}
+                </label>
+                <OInput
+                  v-model.number="form.maxAgeSecs"
+                  type="number"
+                  size="sm"
+                  min="1"
+                  data-test="job-form-max-age-input"
+                />
+              </div>
+            </div>
+
+            <div class="job-field job-field--desc">
+              <label
+                class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1"
+                >{{ t("onlineEvals.job.descriptionLabel") }}</label
+              >
+              <OInput
+                v-model.trim="form.description"
+                type="textarea"
+                :placeholder="t('onlineEvals.job.descriptionPlaceholder')"
+                size="sm"
+                :rows="3"
+                data-test="job-form-description-input"
+              />
+            </div>
           </div>
         </section>
 
         <!-- Scorers + Filter + Mapping -->
-        <section class="card-container border border-(--color-dialog-header-border,var(--o2-border)) rounded-md overflow-hidden shrink-0">
-          <div class="flex items-center py-[10px] px-3 border-b border-(--color-border-default,var(--o2-border))">
-            <div class="w-[3px] h-4 rounded-[2px] mr-2 shrink-0 bg-(--q-primary)" />
-            <span class="text-[13px] font-semibold tracking-[0.01em] text-(--color-text-primary,currentColor)">{{ t("onlineEvals.job.scorersSection") }}</span>
+        <section
+          class="card-container border border-(--color-dialog-header-border,var(--o2-border)) rounded-md overflow-hidden shrink-0"
+        >
+          <div
+            class="flex items-center py-[10px] px-3 border-b border-(--color-border-default,var(--o2-border))"
+          >
+            <div
+              class="w-[3px] h-4 rounded-[2px] mr-2 shrink-0 bg-(--q-primary)"
+            />
+            <span
+              class="text-[13px] font-semibold tracking-[0.01em] text-(--color-text-primary,currentColor)"
+              >{{ t("onlineEvals.job.scorersSection") }}</span
+            >
           </div>
           <div class="flex flex-col gap-3 py-3.5 px-4">
-          <JobScorerPicker
-            v-model="form.scorerIds"
-            :scorers="scorers"
-          />
+            <JobScorerPicker
+              v-model="form.scorerIds"
+              :target-scope="form.targetScope"
+              :scorers="scorers"
+            />
 
-          <JobFilterBuilder
-            :group="filterGroup"
-            @update:group="filterGroup = $event"
-          />
+            <JobFilterBuilder
+              :target-scope="form.targetScope"
+              :group="filterGroup"
+              @update:group="filterGroup = $event"
+            />
 
-          <JobInputMapping
-            :selected-scorers="selectedScorers"
-            :input-mappings="inputMappings"
-            @update:input-mappings="inputMappings = $event"
-          />
+            <JobInputMapping
+              :target-scope="form.targetScope"
+              :selected-scorers="selectedScorers"
+              :input-mappings="inputMappings"
+              @update:input-mappings="inputMappings = $event"
+            />
           </div>
         </section>
 
         <!-- Sampling -->
-        <section class="card-container border border-(--color-dialog-header-border,var(--o2-border)) rounded-md overflow-hidden shrink-0">
-          <div class="flex items-center py-[10px] px-3 border-b border-(--color-border-default,var(--o2-border))">
-            <div class="w-[3px] h-4 rounded-[2px] mr-2 shrink-0 bg-(--q-primary)" />
-            <span class="text-[13px] font-semibold tracking-[0.01em] text-(--color-text-primary,currentColor)">{{ t("onlineEvals.job.stepper.sampling") }}</span>
+        <section
+          class="card-container border border-(--color-dialog-header-border,var(--o2-border)) rounded-md overflow-hidden shrink-0"
+        >
+          <div
+            class="flex items-center py-[10px] px-3 border-b border-(--color-border-default,var(--o2-border))"
+          >
+            <div
+              class="w-[3px] h-4 rounded-[2px] mr-2 shrink-0 bg-(--q-primary)"
+            />
+            <span
+              class="text-[13px] font-semibold tracking-[0.01em] text-(--color-text-primary,currentColor)"
+              >{{ t("onlineEvals.job.stepper.sampling") }}</span
+            >
           </div>
           <div class="flex flex-col gap-3 py-3.5 px-4">
-          <div class="job-field-row grid grid-cols-2 max-[1100px]:grid-cols-1 gap-[14px]">
-            <div class="job-field">
-              <label class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1">{{ t("onlineEvals.job.samplingModeLabel") }}</label>
-              <OSelect
-                v-model="form.samplingMode"
-                :options="samplingModeOptions"
-                size="md"
-                data-test="job-form-sampling-mode-select"
-              />
-              <div class="job-field__help text-[11.5px] text-(--color-text-secondary,var(--o2-text-secondary)) mt-1">{{ t("onlineEvals.job.samplingHelp") }}</div>
-            </div>
+            <div
+              class="job-field-row grid grid-cols-2 max-[1100px]:grid-cols-1 gap-[14px]"
+            >
+              <div class="job-field">
+                <label
+                  class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1"
+                  >{{ t("onlineEvals.job.samplingModeLabel") }}</label
+                >
+                <OSelect
+                  v-model="form.samplingMode"
+                  :options="samplingModeOptions"
+                  size="md"
+                  data-test="job-form-sampling-mode-select"
+                />
+                <div
+                  class="job-field__help text-[11.5px] text-(--color-text-secondary,var(--o2-text-secondary)) mt-1"
+                >
+                  {{ t("onlineEvals.job.samplingHelp") }}
+                </div>
+              </div>
 
-            <div class="job-field">
-              <label class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1">
-                {{ t("onlineEvals.job.samplingValueLabel") }}
-                <span v-if="form.samplingMode !== 'all'" class="text-(--o2-status-error-text) ml-0.5">*</span>
-              </label>
-              <OInput
-                v-model="form.samplingValue"
-                size="sm"
-                :disabled="form.samplingMode === 'all'"
-                data-test="job-form-sampling-value-input"
-              />
-              <div class="job-field__help text-[11.5px] text-(--color-text-secondary,var(--o2-text-secondary)) mt-1">
-                {{ form.samplingMode === 'all'
-                  ? t("onlineEvals.job.samplingValueAllHelp")
-                  : t("onlineEvals.job.samplingValueHelp") }}
+              <div class="job-field">
+                <label
+                  class="flex items-center text-xs font-semibold text-(--color-text-primary,currentColor) mb-1"
+                >
+                  {{ t("onlineEvals.job.samplingValueLabel") }}
+                  <span
+                    v-if="form.samplingMode !== 'all'"
+                    class="text-(--o2-status-error-text) ml-0.5"
+                    >*</span
+                  >
+                </label>
+                <OInput
+                  v-model="form.samplingValue"
+                  size="sm"
+                  :disabled="form.samplingMode === 'all'"
+                  data-test="job-form-sampling-value-input"
+                />
+                <div
+                  class="job-field__help text-[11.5px] text-(--color-text-secondary,var(--o2-text-secondary)) mt-1"
+                >
+                  {{
+                    form.samplingMode === "all"
+                      ? t("onlineEvals.job.samplingValueAllHelp")
+                      : t("onlineEvals.job.samplingValueHelp")
+                  }}
+                </div>
               </div>
             </div>
-          </div>
           </div>
         </section>
       </div>
@@ -150,6 +279,7 @@
       <JobPreviewPanel
         :name="form.name"
         :stream-type="form.streamType"
+        :target-scope="form.targetScope"
         :mode="mode"
         :stream="form.stream"
         :filter-where="filterWhere"
@@ -157,7 +287,9 @@
       />
     </div>
 
-    <footer class="sticky bottom-0 flex items-center justify-end gap-2 px-5.5 py-3 bg-(--o2-card-bg) rounded-md shadow-[0_0_0.313rem_0.063rem_var(--o2-hover-shadow)] shrink-0 z-1">
+    <footer
+      class="sticky bottom-0 flex items-center justify-end gap-2 px-5.5 py-3 bg-(--o2-card-bg) rounded-md shadow-[0_0_0.313rem_0.063rem_var(--o2-hover-shadow)] shrink-0 z-1"
+    >
       <OButton
         data-test="job-form-cancel-btn"
         type="button"
@@ -217,6 +349,7 @@ import { toast } from "@/lib/feedback/Toast/useToast";
 import useStreams from "@/composables/useStreams";
 import onlineEvalsService, {
   type EvalJob,
+  type EvalTargetScope,
   type Scorer,
 } from "@/services/online-evals.service";
 import {
@@ -225,6 +358,7 @@ import {
   scorerRefId,
   scorerRefVersion,
   streamTypeOf,
+  targetScopeOf,
   valueOf,
 } from "../utils/evalEntity";
 import { parseJson, showError, stringifyJson } from "../utils/evalFormat";
@@ -241,6 +375,10 @@ import {
   normalizeJobInputMappings,
   syncJobInputMappings,
 } from "../utils/jobMappings";
+import {
+  completionWindowDefaultsForScope,
+  TRACE_COMPLETION_WINDOW_DEFAULTS,
+} from "../utils/completionWindow";
 import JobScorerPicker from "./job/JobScorerPicker.vue";
 import JobFilterBuilder from "./job/JobFilterBuilder.vue";
 import JobInputMapping from "./job/JobInputMapping.vue";
@@ -266,8 +404,8 @@ const scorerVersions = ref(initScorerVersions(props.row));
 const isSaving = ref(false);
 const pendingActivateOnSave = ref(false);
 
-// SQL WHERE body built from the filter builder — feeds the live "matched
-// spans" count in the preview panel. Built from the CLEANED group (incomplete
+// SQL WHERE body built from the filter builder — feeds the live matched-target
+// count in the preview panel. Built from the CLEANED group (incomplete
 // conditions stripped) so the SQL is always valid. Same formatter the form's
 // filter preview line uses (sqlMode → quoted, comparable values).
 const filterWhere = computed<string>(() => {
@@ -326,8 +464,31 @@ const samplingModeOptions = computed(() => [
   { label: t("onlineEvals.job.samplingModes.count"), value: "count" },
 ]);
 
-watch(() => form.value.scorerIds.slice(), () => syncMappings());
-watch(() => props.scorers, () => syncMappings());
+const targetScopeOptions = computed(() => [
+  { label: t("onlineEvals.job.targetScopes.span"), value: "span" },
+  { label: t("onlineEvals.job.targetScopes.trace"), value: "trace" },
+  { label: t("onlineEvals.job.targetScopes.session"), value: "session" },
+]);
+
+watch(
+  () => form.value.targetScope,
+  (targetScope, previousScope) => {
+    if (targetScope === previousScope) return;
+    const defaults = completionWindowDefaultsForScope(targetScope);
+    if (!defaults) return;
+    form.value.idleWindowSecs = defaults.idleWindowSecs;
+    form.value.maxAgeSecs = defaults.maxAgeSecs;
+  },
+);
+
+watch(
+  () => form.value.scorerIds.slice(),
+  () => syncMappings(),
+);
+watch(
+  () => props.scorers,
+  () => syncMappings(),
+);
 
 function initForm(row: EvalJob | null) {
   if (!row) {
@@ -336,25 +497,63 @@ function initForm(row: EvalJob | null) {
       description: "",
       stream: "",
       streamType: "traces",
+      targetScope: "span",
+      idleWindowSecs: TRACE_COMPLETION_WINDOW_DEFAULTS.idleWindowSecs,
+      maxAgeSecs: TRACE_COMPLETION_WINDOW_DEFAULTS.maxAgeSecs,
       scorerIds: [] as string[],
       samplingMode: "rate",
       samplingValue: "0.1",
     };
   }
+  const targetScope = targetScopeOf(row);
+  const completionWindowDefaults =
+    completionWindowDefaultsForScope(targetScope) ??
+    TRACE_COMPLETION_WINDOW_DEFAULTS;
   return {
     name: row.name,
     description: row.description || "",
     stream: row.stream,
     streamType: streamTypeOf(row),
+    targetScope,
+    idleWindowSecs: Number(
+      valueOf<any>(
+        valueOf(row, "traceConfig", "trace_config"),
+        "idleWindowSecs",
+        "idle_window_secs",
+      ) ??
+        valueOf<any>(
+          valueOf(row, "sessionConfig", "session_config"),
+          "idleWindowSecs",
+          "idle_window_secs",
+        ) ??
+        completionWindowDefaults.idleWindowSecs,
+    ),
+    maxAgeSecs: Number(
+      valueOf<any>(
+        valueOf(row, "traceConfig", "trace_config"),
+        "maxAgeSecs",
+        "max_age_secs",
+      ) ??
+        valueOf<any>(
+          valueOf(row, "sessionConfig", "session_config"),
+          "maxAgeSecs",
+          "max_age_secs",
+        ) ??
+        completionWindowDefaults.maxAgeSecs,
+    ),
     scorerIds: (row.scorers || []).map(scorerRefId),
     samplingMode: samplingModeOf(row),
-    samplingValue: stringifyJson(valueOf(row, "samplingValue", "sampling_value")),
+    samplingValue: stringifyJson(
+      valueOf(row, "samplingValue", "sampling_value"),
+    ),
   };
 }
 
 function initFilterGroup(row: EvalJob | null) {
   if (!row) return createEmptyJobFilterGroup();
-  return normalizeJobFilterCondition(valueOf(row, "filterCondition", "filter_condition"));
+  return normalizeJobFilterCondition(
+    valueOf(row, "filterCondition", "filter_condition"),
+  );
 }
 
 function initInputMappings(row: EvalJob | null) {
@@ -369,7 +568,10 @@ function initInputMappings(row: EvalJob | null) {
 function initScorerVersions(row: EvalJob | null) {
   if (!row) return {} as Record<string, number | null>;
   return Object.fromEntries(
-    (row.scorers || []).map((scorer) => [scorerRefId(scorer), scorerRefVersion(scorer)]),
+    (row.scorers || []).map((scorer) => [
+      scorerRefId(scorer),
+      scorerRefVersion(scorer),
+    ]),
   );
 }
 
@@ -387,7 +589,10 @@ function syncMappings() {
 async function save(activateAfter = false) {
   if (!props.orgId) return;
   if (!form.value.scorerIds.length) {
-    showError(new Error(t("onlineEvals.job.selectAtLeastOne")), t("onlineEvals.job.saveError"));
+    showError(
+      new Error(t("onlineEvals.job.selectAtLeastOne")),
+      t("onlineEvals.job.saveError"),
+    );
     return;
   }
 
@@ -399,23 +604,54 @@ async function save(activateAfter = false) {
       description: form.value.description || null,
       stream: form.value.stream,
       streamType: form.value.streamType,
+      targetScope: form.value.targetScope as any,
       filterCondition: buildJobFilterConditionPayload(filterGroup.value),
-      scorers: form.value.scorerIds.map((id) => ({ id, version: scorerVersions.value[id] ?? null })),
-      inputMapping: buildJobInputMappingPayload(form.value.scorerIds, inputMappings.value),
+      scorers: form.value.scorerIds.map((id) => ({
+        id,
+        version: scorerVersions.value[id] ?? null,
+      })),
+      inputMapping: buildJobInputMappingPayload(
+        form.value.scorerIds,
+        inputMappings.value,
+        form.value.targetScope as EvalTargetScope,
+      ),
+      traceConfig:
+        form.value.targetScope === "trace"
+          ? {
+              idleWindowSecs: Number(form.value.idleWindowSecs),
+              maxAgeSecs: Number(form.value.maxAgeSecs),
+            }
+          : null,
+      sessionConfig:
+        form.value.targetScope === "session"
+          ? {
+              idleWindowSecs: Number(form.value.idleWindowSecs),
+              maxAgeSecs: Number(form.value.maxAgeSecs),
+            }
+          : null,
       samplingMode: form.value.samplingMode as any,
-      samplingValue: form.value.samplingMode === "all"
-        ? null
-        : parseJson(form.value.samplingValue, t("onlineEvals.job.samplingValueLabel")),
+      samplingValue:
+        form.value.samplingMode === "all"
+          ? null
+          : parseJson(
+              form.value.samplingValue,
+              t("onlineEvals.job.samplingValueLabel"),
+            ),
     };
 
     if (props.mode === "edit" && props.row) {
       await onlineEvalsService.jobs.update(props.orgId, props.row.id, payload);
       toast({
         variant: "success",
-        message: t("onlineEvals.saved", { label: t("onlineEvals.singular.jobs") }),
+        message: t("onlineEvals.saved", {
+          label: t("onlineEvals.singular.jobs"),
+        }),
       });
     } else {
-      const created = await onlineEvalsService.jobs.create(props.orgId, payload);
+      const created = await onlineEvalsService.jobs.create(
+        props.orgId,
+        payload,
+      );
       if (activateAfter && created?.id) {
         try {
           await onlineEvalsService.jobs.activate(props.orgId, created.id);
@@ -431,7 +667,9 @@ async function save(activateAfter = false) {
       } else {
         toast({
           variant: "success",
-          message: t("onlineEvals.saved", { label: t("onlineEvals.singular.jobs") }),
+          message: t("onlineEvals.saved", {
+            label: t("onlineEvals.singular.jobs"),
+          }),
         });
       }
     }

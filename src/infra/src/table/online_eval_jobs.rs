@@ -31,6 +31,11 @@ use crate::{
 /// Valid job states.
 pub const VALID_STATUSES: &[&str] = &["draft", "active", "paused", "degraded", "archived"];
 
+pub const DEFAULT_TRACE_IDLE_WINDOW_SECS: i64 = 30;
+pub const DEFAULT_TRACE_MAX_AGE_SECS: i64 = 30 * 60;
+pub const DEFAULT_SESSION_IDLE_WINDOW_SECS: i64 = 30 * 60;
+pub const DEFAULT_SESSION_MAX_AGE_SECS: i64 = 4 * 60 * 60;
+
 pub type ScorerInputMapping = BTreeMap<String, String>;
 pub type JobInputMapping = BTreeMap<String, ScorerInputMapping>;
 
@@ -72,6 +77,113 @@ impl std::fmt::Display for SamplingMode {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TargetScope {
+    #[default]
+    Span,
+    Trace,
+    Session,
+    #[serde(other)]
+    Unknown,
+}
+
+impl TargetScope {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Span => "span",
+            Self::Trace => "trace",
+            Self::Session => "session",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    pub fn uses_hidden_pipeline(&self) -> bool {
+        matches!(self, Self::Span)
+    }
+}
+
+impl std::str::FromStr for TargetScope {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value.to_ascii_lowercase().as_str() {
+            "span" => Ok(Self::Span),
+            "trace" => Ok(Self::Trace),
+            "session" => Ok(Self::Session),
+            "unknown" => Ok(Self::Unknown),
+            _ => Err(value.to_string()),
+        }
+    }
+}
+
+impl std::fmt::Display for TargetScope {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TraceEvalConfig {
+    pub idle_window_secs: i64,
+    pub max_age_secs: i64,
+    pub end_signal: Option<serde_json::Value>,
+}
+
+impl Default for TraceEvalConfig {
+    fn default() -> Self {
+        Self {
+            idle_window_secs: DEFAULT_TRACE_IDLE_WINDOW_SECS,
+            max_age_secs: DEFAULT_TRACE_MAX_AGE_SECS,
+            end_signal: None,
+        }
+    }
+}
+
+impl TraceEvalConfig {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        validate_completion_window(self.idle_window_secs, self.max_age_secs)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SessionEvalConfig {
+    pub idle_window_secs: i64,
+    pub max_age_secs: i64,
+    pub end_signal: Option<serde_json::Value>,
+}
+
+impl Default for SessionEvalConfig {
+    fn default() -> Self {
+        Self {
+            idle_window_secs: DEFAULT_SESSION_IDLE_WINDOW_SECS,
+            max_age_secs: DEFAULT_SESSION_MAX_AGE_SECS,
+            end_signal: None,
+        }
+    }
+}
+
+impl SessionEvalConfig {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        validate_completion_window(self.idle_window_secs, self.max_age_secs)
+    }
+}
+
+fn validate_completion_window(idle_window_secs: i64, max_age_secs: i64) -> Result<(), &'static str> {
+    if idle_window_secs <= 0 {
+        return Err("Completion idle window must be greater than zero");
+    }
+    if max_age_secs <= 0 {
+        return Err("Completion max age must be greater than zero");
+    }
+    if idle_window_secs > max_age_secs {
+        return Err("Completion idle window cannot exceed max age");
+    }
+    Ok(())
+}
+
 /// Valid state transitions. Maps from current state to allowed next states.
 pub fn is_valid_transition(from: &str, to: &str) -> bool {
     matches!(
@@ -94,9 +206,15 @@ pub struct OnlineEvalJob {
     pub description: Option<String>,
     pub stream: String,
     pub stream_type: String,
+    #[serde(default)]
+    pub target_scope: TargetScope,
     pub filter_condition: serde_json::Value,
     pub scorers: Vec<ScorerRef>,
     pub input_mapping: Option<JobInputMapping>,
+    #[serde(default)]
+    pub trace_config: Option<TraceEvalConfig>,
+    #[serde(default)]
+    pub session_config: Option<SessionEvalConfig>,
     pub sampling_mode: SamplingMode,
     pub sampling_value: serde_json::Value,
     pub status: String,
@@ -106,20 +224,84 @@ pub struct OnlineEvalJob {
     pub updated_at: i64,
 }
 
+impl OnlineEvalJob {
+    pub fn apply_target_scope_defaults(&mut self) {
+        match self.target_scope {
+            TargetScope::Span => {
+                self.trace_config = None;
+                self.session_config = None;
+            }
+            TargetScope::Trace => {
+                self.trace_config.get_or_insert_with(TraceEvalConfig::default);
+                self.session_config = None;
+            }
+            TargetScope::Session => {
+                self.trace_config = None;
+                self.session_config
+                    .get_or_insert_with(SessionEvalConfig::default);
+            }
+            TargetScope::Unknown => {
+                self.trace_config = None;
+                self.session_config = None;
+                self.pipeline_id = None;
+            }
+        }
+    }
+
+    pub fn validate_target_scope(&self) -> Result<(), &'static str> {
+        if matches!(self.target_scope, TargetScope::Unknown) {
+            return Err("Invalid target scope");
+        }
+
+        if !matches!(self.target_scope, TargetScope::Span)
+            && !self.stream_type.eq_ignore_ascii_case("traces")
+        {
+            return Err("Trace and session eval jobs require a traces stream");
+        }
+
+        match self.target_scope {
+            TargetScope::Span => Ok(()),
+            TargetScope::Trace => self
+                .trace_config
+                .as_ref()
+                .ok_or("Trace eval jobs require trace config")?
+                .validate(),
+            TargetScope::Session => self
+                .session_config
+                .as_ref()
+                .ok_or("Session eval jobs require session config")?
+                .validate(),
+            TargetScope::Unknown => Err("Invalid target scope"),
+        }
+    }
+
+    pub fn uses_hidden_pipeline(&self) -> bool {
+        self.target_scope.uses_hidden_pipeline()
+    }
+}
+
 impl From<Model> for OnlineEvalJob {
     fn from(model: Model) -> Self {
-        Self {
+        let target_scope = model.target_scope.parse().unwrap_or(TargetScope::Unknown);
+        let mut job = Self {
             id: model.id,
             org_id: model.org_id,
             name: model.name,
             description: model.description,
             stream: model.stream,
             stream_type: model.stream_type,
+            target_scope,
             filter_condition: model.filter_condition,
             scorers: serde_json::from_value(model.scorers).unwrap_or_default(),
             input_mapping: model
                 .input_mapping
                 .and_then(|mapping| serde_json::from_value(mapping).ok()),
+            trace_config: model
+                .trace_config
+                .and_then(|config| serde_json::from_value(config).ok()),
+            session_config: model
+                .session_config
+                .and_then(|config| serde_json::from_value(config).ok()),
             sampling_mode: model.sampling_mode.parse().unwrap_or_default(),
             sampling_value: model.sampling_value,
             status: model.status,
@@ -127,7 +309,9 @@ impl From<Model> for OnlineEvalJob {
             pipeline_id: model.pipeline_id,
             created_at: model.created_at,
             updated_at: model.updated_at,
-        }
+        };
+        job.apply_target_scope_defaults();
+        job
     }
 }
 
@@ -156,12 +340,21 @@ pub async fn add(job: &OnlineEvalJob) -> Result<(), errors::Error> {
         description: Set(job.description.clone()),
         stream: Set(job.stream.clone()),
         stream_type: Set(job.stream_type.clone()),
+        target_scope: Set(job.target_scope.to_string()),
         filter_condition: Set(job.filter_condition.clone()),
         scorers: Set(serde_json::json!(job.scorers)),
         input_mapping: Set(job
             .input_mapping
             .as_ref()
             .map(|mapping| serde_json::json!(mapping))),
+        trace_config: Set(job
+            .trace_config
+            .as_ref()
+            .map(|config| serde_json::json!(config))),
+        session_config: Set(job
+            .session_config
+            .as_ref()
+            .map(|config| serde_json::json!(config))),
         sampling_mode: Set(job.sampling_mode.to_string()),
         sampling_value: Set(job.sampling_value.clone()),
         status: Set(job.status.clone()),
@@ -187,12 +380,21 @@ pub async fn update(job: &OnlineEvalJob) -> Result<(), errors::Error> {
         description: Set(job.description.clone()),
         stream: Set(job.stream.clone()),
         stream_type: Set(job.stream_type.clone()),
+        target_scope: Set(job.target_scope.to_string()),
         filter_condition: Set(job.filter_condition.clone()),
         scorers: Set(serde_json::json!(job.scorers)),
         input_mapping: Set(job
             .input_mapping
             .as_ref()
             .map(|mapping| serde_json::json!(mapping))),
+        trace_config: Set(job
+            .trace_config
+            .as_ref()
+            .map(|config| serde_json::json!(config))),
+        session_config: Set(job
+            .session_config
+            .as_ref()
+            .map(|config| serde_json::json!(config))),
         sampling_mode: Set(job.sampling_mode.to_string()),
         sampling_value: Set(job.sampling_value.clone()),
         status: Set(job.status.clone()),
@@ -257,6 +459,22 @@ pub async fn get_by_status(
     let records = Entity::find()
         .filter(Column::OrgId.eq(org_id))
         .filter(Column::Status.eq(status))
+        .order_by(Column::CreatedAt, Order::Desc)
+        .all(client)
+        .await?
+        .into_iter()
+        .map(OnlineEvalJob::from)
+        .collect();
+
+    Ok(records)
+}
+
+pub async fn get_active_trace_session() -> Result<Vec<OnlineEvalJob>, errors::Error> {
+    let client = ORM_CLIENT.get_or_init(connect_to_orm).await;
+
+    let records = Entity::find()
+        .filter(Column::Status.eq("active"))
+        .filter(Column::TargetScope.is_in(["trace", "session"]))
         .order_by(Column::CreatedAt, Order::Desc)
         .all(client)
         .await?
@@ -381,9 +599,12 @@ mod tests {
             description: Some("Evaluate QA pipeline traces".to_string()),
             stream: "production-logs".to_string(),
             stream_type: "traces".to_string(),
+            target_scope: "span".to_string(),
             filter_condition: serde_json::json!({"type": "custom", "conditions": []}),
             scorers: serde_json::json!(["faithfulness_judge"]),
             input_mapping: None,
+            trace_config: None,
+            session_config: None,
             sampling_mode: "rate".to_string(),
             sampling_value: serde_json::json!({"rate": 0.1}),
             status: "draft".to_string(),
@@ -404,6 +625,7 @@ mod tests {
         assert_eq!(job.status, "draft");
         assert_eq!(job.version, 1);
         assert_eq!(job.sampling_mode, SamplingMode::Rate);
+        assert_eq!(job.target_scope, TargetScope::Span);
         assert_eq!(job.stream, "production-logs");
         assert!(job.pipeline_id.is_none());
     }
@@ -472,6 +694,89 @@ mod tests {
         assert!(is_valid_transition("active", "archived"));
         assert!(is_valid_transition("paused", "archived"));
         assert!(is_valid_transition("degraded", "archived"));
+    }
+
+    #[test]
+    fn test_trace_scope_model_defaults_trace_config() {
+        let mut model = make_model();
+        model.target_scope = "trace".to_string();
+        let job = OnlineEvalJob::from(model);
+
+        assert_eq!(job.target_scope, TargetScope::Trace);
+        assert_eq!(
+            job.trace_config.as_ref().unwrap().idle_window_secs,
+            DEFAULT_TRACE_IDLE_WINDOW_SECS
+        );
+        assert!(job.session_config.is_none());
+        assert!(!job.uses_hidden_pipeline());
+    }
+
+    #[test]
+    fn test_session_scope_defaults_and_validates_completion_window() {
+        let mut job = OnlineEvalJob {
+            id: "job-1".to_string(),
+            org_id: "myorg".to_string(),
+            name: "session-eval".to_string(),
+            description: None,
+            stream: "traces".to_string(),
+            stream_type: "traces".to_string(),
+            target_scope: TargetScope::Session,
+            filter_condition: serde_json::json!({}),
+            scorers: vec![ScorerRef {
+                id: "s1".to_string(),
+                version: None,
+            }],
+            input_mapping: None,
+            trace_config: None,
+            session_config: Some(SessionEvalConfig {
+                idle_window_secs: 10,
+                max_age_secs: 5,
+                end_signal: None,
+            }),
+            sampling_mode: SamplingMode::All,
+            sampling_value: serde_json::json!(null),
+            status: "draft".to_string(),
+            version: 1,
+            pipeline_id: None,
+            created_at: 0,
+            updated_at: 0,
+        };
+
+        assert!(job.validate_target_scope().is_err());
+        job.session_config = None;
+        job.apply_target_scope_defaults();
+        assert_eq!(
+            job.session_config.unwrap().max_age_secs,
+            DEFAULT_SESSION_MAX_AGE_SECS
+        );
+        assert!(job.trace_config.is_none());
+    }
+
+    #[test]
+    fn test_non_span_scope_requires_trace_stream() {
+        let mut model = make_model();
+        model.target_scope = "trace".to_string();
+        model.stream_type = "logs".to_string();
+        let job = OnlineEvalJob::from(model);
+
+        assert_eq!(
+            job.validate_target_scope(),
+            Err("Trace and session eval jobs require a traces stream")
+        );
+    }
+
+    #[test]
+    fn test_invalid_persisted_target_scope_is_quarantined() {
+        let mut model = make_model();
+        model.target_scope = "bogus".to_string();
+        model.pipeline_id = Some("pipe-1".to_string());
+
+        let job = OnlineEvalJob::from(model);
+
+        assert_eq!(job.target_scope, TargetScope::Unknown);
+        assert!(!job.uses_hidden_pipeline());
+        assert!(job.pipeline_id.is_none());
+        assert_eq!(job.validate_target_scope(), Err("Invalid target scope"));
     }
 
     #[test]

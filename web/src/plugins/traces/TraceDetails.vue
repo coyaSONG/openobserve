@@ -15,7 +15,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 -->
 
 <template>
-  <div class="trace-details h-[calc(100vh-2.625rem)] overflow-hidden w-full flex flex-col relative">
+  <div
+    class="trace-details h-[calc(100vh-2.625rem)] overflow-hidden w-full flex flex-col relative"
+  >
     <!-- Original View -->
     <div
       class="flex-1 flex flex-col min-h-0 overflow-hidden box-border"
@@ -28,7 +30,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
         )
       "
     >
-      <div v-if="showHeader" class="trace-combined-header-wrapper card-container border-b border-border-default">
+      <div
+        v-if="showHeader"
+        class="trace-combined-header-wrapper card-container border-b border-border-default"
+      >
         <!-- New Modern Header -->
         <header
           class="h-auto py-[0.125rem] flex! items-center justify-between bg-[var(--o2-surface)] pl-1"
@@ -44,12 +49,16 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               @click="handleBackOrClose"
             >
               <OIcon name="arrow-back" size="sm" />
-              <OTooltip :content="areFiltersAdded ? t('traces.applyPendingFilters') : t('traces.backToTraces')" />
+              <OTooltip
+                :content="
+                  areFiltersAdded
+                    ? t('traces.applyPendingFilters')
+                    : t('traces.backToTraces')
+                "
+              />
             </OButton>
 
-            <div
-              class="flex min-w-0 w-full gap-[0.625rem]! items-center"
-            >
+            <div class="flex min-w-0 w-full gap-[0.625rem]! items-center">
               <!-- Operation Name -->
               <div
                 data-test="trace-details-operation-name"
@@ -64,10 +73,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               <div
                 class="flex items-center space-x-2 text-[11px] text-[var(--o2-text-secondary)] whitespace-nowrap"
               >
-                <span>{{ formatTimestamp(traceStartTime, store.state.timezone) }}</span>
-                <div
-                  class="bg-[var(--o2-text-3)] py-[0rem] w-[1px] h-[16px]"
-                />
+                <span>{{
+                  formatTimestamp(traceStartTime, store.state.timezone)
+                }}</span>
+                <div class="bg-[var(--o2-text-3)] py-[0rem] w-[1px] h-[16px]" />
                 <span class="mr-[0.25rem]">
                   {{ t("traces.traceId") }}:
                   <span
@@ -136,9 +145,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                 />
               </div>
 
-              <div
-                class="bg-[var(--o2-text-3)] py-[0rem] w-[1px] h-[16px]"
-              />
+              <div class="bg-[var(--o2-text-3)] py-[0rem] w-[1px] h-[16px]" />
               <!-- Span Count Badge -->
               <span class="inline-flex">
                 <OTag
@@ -151,12 +158,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                     {{ t("traces.spansLabel") }}
                   </span>
                 </OTag>
-                <OTooltip :content="effectiveSpanList.length + ' ' + t('traces.spansLabel')" />
+                <OTooltip
+                  :content="
+                    effectiveSpanList.length + ' ' + t('traces.spansLabel')
+                  "
+                />
               </span>
 
-              <div
-                class="bg-[var(--o2-text-3)] py-[0rem] w-[1px] h-[16px]"
-              />
+              <div class="bg-[var(--o2-text-3)] py-[0rem] w-[1px] h-[16px]" />
 
               <!-- Error Count Badge -->
               <span class="inline-flex mr-[0.85rem]">
@@ -170,14 +179,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                     {{ t("traces.errorsLabel") }}</span
                   >
                 </OTag>
-                <OTooltip :content="errorSpansCount + ' ' + t('traces.errorsLabel')" />
+                <OTooltip
+                  :content="errorSpansCount + ' ' + t('traces.errorsLabel')"
+                />
               </span>
             </div>
           </div>
 
-          <div
-            class="flex justify-end items-center space-x-3 w-fit!"
-          >
+          <div class="flex justify-end items-center space-x-3 w-fit!">
             <!-- Apply filters button (standalone mode, right side) -->
             <OButton
               v-if="mode === 'standalone' && areFiltersAdded"
@@ -188,8 +197,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               @click="openFilterPopover"
             >
               <template #icon-left
-                ><OIcon name="filter-alt"
-size="xs"
+                ><OIcon name="filter-alt" size="xs"
               /></template>
               <span class="text-[0.75rem]">{{ t("traces.viewFilters") }}</span>
               <OTooltip :content="t('traces.reviewAndApplyFilters')" />
@@ -251,27 +259,25 @@ size="xs"
                 <template #icon-left
                   ><OIcon name="align-left" size="sm" class="shrink-0"
                 /></template>
-                {{ t('traces.waterfall') }}
+                {{ t("traces.waterfall") }}
               </OToggleGroupItem>
               <OToggleGroupItem value="flame-graph" size="sm">
                 <template #icon-left>
                   <OIcon name="flame" size="sm" />
                 </template>
-                {{ t('traces.flameGraph') }}
+                {{ t("traces.flameGraph") }}
               </OToggleGroupItem>
               <OToggleGroupItem value="map" size="sm">
                 <template #icon-left
                   ><OIcon name="account-tree" size="sm" class="shrink-0"
                 /></template>
-                {{ t('traces.traceGraph') }}
+                {{ t("traces.traceGraph") }}
               </OToggleGroupItem>
-              <OToggleGroupItem v-if="hasLLMSpans"
-value="dag"
-size="sm">
+              <OToggleGroupItem v-if="hasLLMSpans" value="dag" size="sm">
                 <template #icon-left>
                   <OIcon name="git-branch" size="sm" />
                 </template>
-                {{ t('traces.dag') }}
+                {{ t("traces.dag") }}
               </OToggleGroupItem>
               <!--
                 Thread tab gated on:
@@ -290,7 +296,7 @@ size="sm">
                 <template #icon-left
                   ><OIcon name="chat" size="xs" class="shrink-0"
                 /></template>
-                {{ t('traces.thread') }}
+                {{ t("traces.thread") }}
               </OToggleGroupItem>
             </OToggleGroup>
           </div>
@@ -317,7 +323,9 @@ size="sm">
                 />
               </div>
               <!-- Search Results Navigation -->
-              <div class="inline-flex items-center bg-transparent px-[0.125rem] [transition:all_0.2s_ease] rounded-[var(--radius-md)] border border-[var(--color-input-border)] dark:hover:border-[var(--o2-theme-color)] h-8.2! py-[0.125px]!">
+              <div
+                class="inline-flex items-center bg-transparent px-[0.125rem] [transition:all_0.2s_ease] rounded-[var(--radius-md)] border border-[var(--color-input-border)] dark:hover:border-[var(--o2-theme-color)] h-8.2! py-[0.125px]!"
+              >
                 <div
                   class="flex items-center text-xs font-medium px-1 gap-[0.0625rem] select-none"
                   data-test="trace-details-search-results"
@@ -325,8 +333,12 @@ size="sm">
                   <span class="text-[var(--o2-text-secondary)]">{{
                     searchResults ? currentIndex + 1 : 0
                   }}</span>
-                  <span class="text-[var(--o2-text-secondary)] mx-[0.125rem]">/</span>
-                  <span class="text-[var(--o2-text-secondary)]">{{ searchResults }}</span>
+                  <span class="text-[var(--o2-text-secondary)] mx-[0.125rem]"
+                    >/</span
+                  >
+                  <span class="text-[var(--o2-text-secondary)]">{{
+                    searchResults
+                  }}</span>
                 </div>
                 <div class="flex items-center h-full ml-1">
                   <OButton
@@ -339,7 +351,9 @@ size="sm">
                     <OIcon name="keyboard-arrow-up" size="sm" />
                     <OTooltip :content="t('traces.previousMatch')" />
                   </OButton>
-                  <div class="w-px h-[1.125rem] bg-[var(--o2-border-color)] mx-[0.125rem]"></div>
+                  <div
+                    class="w-px h-[1.125rem] bg-[var(--o2-border-color)] mx-[0.125rem]"
+                  ></div>
                   <OButton
                     data-test="trace-details-search-next-btn"
                     :disabled="
@@ -371,10 +385,7 @@ size="sm">
               />
               <span class="traces-view-logs-btn pl-1">
                 <!-- Single button with wrapper for tooltip functionality -->
-                <span
-                  class="inline-block"
-                  tabindex="0"
-                >
+                <span class="inline-block" tabindex="0">
                   <OButton
                     data-test="trace-details-view-logs-btn"
                     variant="outline"
@@ -393,23 +404,27 @@ size="sm">
                     }}
                   </OButton>
                   <OTooltip
-                    :content="isViewLogsDisabled ? t('search.selectLogsStreamFirst') : t('traces.viewLogs')"
+                    :content="
+                      isViewLogsDisabled
+                        ? t('search.selectLogsStreamFirst')
+                        : t('traces.viewLogs')
+                    "
                   />
                 </span>
               </span>
             </div>
             <OButton
-                v-if="hasRumSessionId && !hideSessionReplayButton"
-                data-test="trace-details-view-session-replay-btn"
-                variant="outline"
-                size="sm"
-                class="ml-1"
-                @click="redirectToSessionReplay"
-              >
-                <template #icon-left>
-                  <OIcon name="play-circle" size="sm"/>
-                </template>
-                {{ t("rum.playSessionReplay") }}
+              v-if="hasRumSessionId && !hideSessionReplayButton"
+              data-test="trace-details-view-session-replay-btn"
+              variant="outline"
+              size="sm"
+              class="ml-1"
+              @click="redirectToSessionReplay"
+            >
+              <template #icon-left>
+                <OIcon name="play-circle" size="sm" />
+              </template>
+              {{ t("rum.playSessionReplay") }}
             </OButton>
           </div>
         </div>
@@ -519,7 +534,9 @@ size="sm">
                   :service-streams-enabled="serviceStreamsEnabled"
                   :parent-mode="mode"
                   :activeTab="sidebarActiveTab"
-                  :selected-log-streams="searchObj.data.traceDetails.selectedLogStreams"
+                  :selected-log-streams="
+                    searchObj.data.traceDetails.selectedLogStreams
+                  "
                   :show-log-stream-selector="showLogStreamSelector"
                   @view-logs="redirectToLogs"
                   @close="closeSidebar"
@@ -566,7 +583,9 @@ size="sm">
                 class="dag-resizer w-2 cursor-col-resize flex items-center justify-center shrink-0 relative z-10"
                 @mousedown="startDagResize"
               >
-                <div class="dag-resizer-line w-0.75 h-full bg-(--o2-border) rounded transition-colors duration-200"></div>
+                <div
+                  class="dag-resizer-line w-0.75 h-full bg-(--o2-border) rounded transition-colors duration-200"
+                ></div>
               </div>
               <div
                 v-if="isSidebarOpen && (selectedSpanId || showTraceDetails)"
@@ -585,7 +604,9 @@ size="sm">
                   :service-streams-enabled="serviceStreamsEnabled"
                   :parent-mode="mode"
                   :activeTab="sidebarActiveTab"
-                  :selected-log-streams="searchObj.data.traceDetails.selectedLogStreams"
+                  :selected-log-streams="
+                    searchObj.data.traceDetails.selectedLogStreams
+                  "
                   :show-log-stream-selector="showLogStreamSelector"
                   @view-logs="redirectToLogs"
                   @close="closeSidebar"
@@ -655,7 +676,12 @@ size="sm">
               <div
                 v-if="isSidebarOpen && (selectedSpanId || showTraceDetails)"
                 class="border-l border-l-solid border-l-[var(--o2-border-color)]"
-                style="width: 40%; min-width: 300px; height: 100%; overflow: hidden;"
+                style="
+                  width: 40%;
+                  min-width: 300px;
+                  height: 100%;
+                  overflow: hidden;
+                "
               >
                 <trace-details-sidebar
                   data-test="trace-details-thread-sidebar"
@@ -666,7 +692,9 @@ size="sm">
                   :service-streams-enabled="serviceStreamsEnabled"
                   :parent-mode="mode"
                   :activeTab="sidebarActiveTab"
-                  :selected-log-streams="searchObj.data.traceDetails.selectedLogStreams"
+                  :selected-log-streams="
+                    searchObj.data.traceDetails.selectedLogStreams
+                  "
                   :show-log-stream-selector="showLogStreamSelector"
                   @view-logs="redirectToLogs"
                   @close="closeSidebar"
@@ -698,8 +726,8 @@ size="sm">
               >
                 <OIcon
                   name="table-chart"
-                  style="margin-bottom: 16px; width: 48px; height: 48px;"
-                 />
+                  style="margin-bottom: 16px; width: 48px; height: 48px"
+                />
                 <div
                   style="font-size: 16px; font-weight: 600; margin-bottom: 8px"
                 >
@@ -743,7 +771,6 @@ size="sm">
                 </div>
               </div>
             </div>
-
           </div>
         </div>
       </div>
@@ -757,17 +784,15 @@ size="sm">
       class="flex flex-col items-center justify-center"
       :style="{ height: '100%' }"
     >
-      <OSpinner
-        data-test="trace-details-loading-spinner"
-        size="lg"
-      />
+      <OSpinner data-test="trace-details-loading-spinner" size="lg" />
       <div data-test="trace-details-loading-text" class="pt-2">
         {{ t("traces.fetchingTrace") }}
       </div>
     </div>
 
     <!-- Filters Sidebar -->
-    <ODrawer data-test="trace-details-filter-popover-drawer"
+    <ODrawer
+      data-test="trace-details-filter-popover-drawer"
       v-model:open="showFilterPopover"
       :width="30"
       :title="t('traces.traceFilters')"
@@ -850,6 +875,7 @@ import useNotifications from "@/composables/useNotifications";
 import {
   parseUsageDetails,
   parseCostDetails,
+  hasTracePreview,
   isLLMTrace,
 } from "@/utils/llmUtils";
 import {
@@ -859,7 +885,7 @@ import {
 import OToggleGroup from "@/lib/core/ToggleGroup/OToggleGroup.vue";
 import OToggleGroupItem from "@/lib/core/ToggleGroup/OToggleGroupItem.vue";
 import OButton from "@/lib/core/Button/OButton.vue";
-import ODrawer from '@/lib/overlay/Drawer/ODrawer.vue';
+import ODrawer from "@/lib/overlay/Drawer/ODrawer.vue";
 import OIcon from "@/lib/core/Icon/OIcon.vue";
 import OSpinner from "@/lib/feedback/Spinner/OSpinner.vue";
 import OTooltip from "@/lib/overlay/Tooltip/OTooltip.vue";
@@ -886,9 +912,7 @@ const FlameGraphView = defineAsyncComponent(
 );
 
 // Import ThreadView (LLM Thread tab)
-const ThreadView = defineAsyncComponent(
-  () => import("./ThreadView.vue"),
-);
+const ThreadView = defineAsyncComponent(() => import("./ThreadView.vue"));
 
 export default defineComponent({
   name: "TraceDetails",
@@ -995,7 +1019,9 @@ export default defineComponent({
   setup(props, { emit }) {
     const serviceDetectionConfig = ref<ServiceDetectionConfig | null>(null);
     provide(TRACE_SERVICE_DETECTION_KEY, serviceDetectionConfig);
-    const { resolveSpanIdentity } = useSpanServiceDetection(serviceDetectionConfig);
+    const { resolveSpanIdentity } = useSpanServiceDetection(
+      serviceDetectionConfig,
+    );
 
     const traceTree: any = ref([]);
     const spanMap: any = ref({});
@@ -1044,7 +1070,7 @@ export default defineComponent({
 
     // Pattern View - new functionality
     const consolidatedPatterns = ref(new Map());
-    const isDarkMode = computed(() => store.state.theme === 'dark');
+    const isDarkMode = computed(() => store.state.theme === "dark");
 
     // Set up pattern tree composable and visualization engine
     const { generateEChartsOptions } = createTreeVisualizationEngine();
@@ -1052,34 +1078,34 @@ export default defineComponent({
       treeData: patternTreeData,
       getNodeLabel: getPatternNodeLabel,
       getNodeTooltip: getPatternNodeTooltip,
-      getNodeErrorRate: getPatternNodeErrorRate
+      getNodeErrorRate: getPatternNodeErrorRate,
     } = useTracePatternTree(consolidatedPatterns, isDarkMode);
 
     // Computed chart options that switches between pattern and span views
     const traceServiceMapChartOptions = computed(() => {
-        // Pattern view - use new pattern-based visualization
-        const chartOptions = generateEChartsOptions(
-          {
-            treeData: patternTreeData.value,
-            getNodeLabel: getPatternNodeLabel,
-            getNodeTooltip: getPatternNodeTooltip,
-            getNodeErrorRate: getPatternNodeErrorRate,
-            getNodeServiceColor: (node: any) =>
-              searchObj.meta.serviceColors[node.name]
-          },
-          {
-            layoutType: 'horizontal',
-            isDarkMode: isDarkMode.value,
-            nodeSize: 'fixed'
-          }
-        );
+      // Pattern view - use new pattern-based visualization
+      const chartOptions = generateEChartsOptions(
+        {
+          treeData: patternTreeData.value,
+          getNodeLabel: getPatternNodeLabel,
+          getNodeTooltip: getPatternNodeTooltip,
+          getNodeErrorRate: getPatternNodeErrorRate,
+          getNodeServiceColor: (node: any) =>
+            searchObj.meta.serviceColors[node.name],
+        },
+        {
+          layoutType: "horizontal",
+          isDarkMode: isDarkMode.value,
+          nodeSize: "fixed",
+        },
+      );
 
-        // Wrap in the format expected by ChartRenderer
-        return {
-          options: chartOptions,
-          notMerge: true,
-          lazyUpdate: true
-        };
+      // Wrap in the format expected by ChartRenderer
+      return {
+        options: chartOptions,
+        notMerge: true,
+        lazyUpdate: true,
+      };
     });
 
     const spanDimensions = {
@@ -1120,7 +1146,6 @@ export default defineComponent({
     const streamSearchValue = ref<string>("");
 
     const { t } = useI18n();
-
 
     const router = useRouter();
 
@@ -1189,10 +1214,7 @@ export default defineComponent({
 
     const ChartData: any = ref({});
 
-    const {
-      value: leftWidth,
-      onMouseDown: startResize,
-    } = useResizer({
+    const { value: leftWidth, onMouseDown: startResize } = useResizer({
       direction: "horizontal",
       initialValue: 460,
       unit: "px",
@@ -1200,10 +1222,7 @@ export default defineComponent({
     });
 
     // DAG panel resize state
-    const {
-      value: dagLeftWidth,
-      onMouseDown: startDagResize,
-    } = useResizer({
+    const { value: dagLeftWidth, onMouseDown: startDagResize } = useResizer({
       direction: "horizontal",
       initialValue: 50,
       minValue: 20,
@@ -1484,10 +1503,10 @@ export default defineComponent({
 
     const updateActiveTab = (tab: string) => {
       activeTab.value = tab;
-      if(tab === 'map') {
+      if (tab === "map") {
         setupTooltips();
       }
-    }
+    };
 
     const setupTooltips = async () => {
       // Cleanup existing tooltips
@@ -1507,15 +1526,19 @@ export default defineComponent({
         const chart = chartRendererRef.value?.chart;
         if (chart) {
           const { setupTraceNodeTooltips } = createTreeVisualizationEngine();
-          tooltipCleanup = setupTraceNodeTooltips(chart, {
-            treeData: patternTreeData.value,
-            getNodeTooltip: getPatternNodeTooltip,
-            getNodeErrorRate: getPatternNodeErrorRate
-          }, isDarkMode.value);
+          tooltipCleanup = setupTraceNodeTooltips(
+            chart,
+            {
+              treeData: patternTreeData.value,
+              getNodeTooltip: getPatternNodeTooltip,
+              getNodeErrorRate: getPatternNodeErrorRate,
+            },
+            isDarkMode.value,
+          );
         }
       }, 300);
-    }
-    
+    };
+
     const backgroundStyle = computed(() => {
       return {
         background: store.state.theme === "dark" ? "#181a1b" : "#ffffff",
@@ -1633,7 +1656,8 @@ export default defineComponent({
       setupContextProvider();
 
       const keyFields: KeyFieldsConfig = await loadKeyFields();
-      serviceDetectionConfig.value = keyFields["traces"]?.service_detection ?? null;
+      serviceDetectionConfig.value =
+        keyFields["traces"]?.service_detection ?? null;
 
       const params = router.currentRoute.value.query;
       if (params.span_id) {
@@ -1687,12 +1711,12 @@ export default defineComponent({
     // (e.g. moving from LLM span with "preview" to a non-LLM span).
     watch(selectedSpanId, (newSpanId, oldSpanId) => {
       if (newSpanId && spanMap.value[newSpanId]) {
-        const isLLM = isLLMTrace(spanMap.value[newSpanId]);
+        const canPreview = hasTracePreview(spanMap.value[newSpanId]);
         if (
           !oldSpanId ||
-          (sidebarActiveTab.value === "preview" && !isLLM)
+          (sidebarActiveTab.value === "preview" && !canPreview)
         ) {
-          sidebarActiveTab.value = isLLM ? "preview" : "attributes";
+          sidebarActiveTab.value = canPreview ? "preview" : "attributes";
         }
       }
     });
@@ -1854,12 +1878,8 @@ export default defineComponent({
             }
 
             const traceSpans = traceRes.data?.hits || [];
-            const {
-              tracedResources,
-              viewEvents,
-              actionEvents,
-              allViewEvents,
-            } = rumData;
+            const { tracedResources, viewEvents, actionEvents, allViewEvents } =
+              rumData;
             const rumSpans = formatRumEventsAsSpans(
               tracedResources,
               viewEvents,
@@ -2087,6 +2107,15 @@ export default defineComponent({
           searchObj.data.traceDetails.selectedSpanId = "";
           searchObj.data.traceDetails.showSpanDetails = false;
         } else {
+          // A span selected from the URL is set before `spanMap` is populated,
+          // so the selectedSpanId watcher cannot classify it on first pass.
+          // Re-apply the default now that the span exists: evaluator/LLM spans
+          // land directly on Preview, while ordinary spans use Attributes.
+          sidebarActiveTab.value = hasTracePreview(
+            spanMap.value[selectedSpanId.value],
+          )
+            ? "preview"
+            : "attributes";
           scrollSpanIntoView(selectedSpanId.value);
         }
       }
@@ -2152,7 +2181,8 @@ export default defineComponent({
       ) => {
         maxHeight[depth] =
           maxHeight[depth] === undefined ? 1 : maxHeight[depth] + 1;
-        const serviceIdentity = span.resolvedIdentity || span.serviceName || 'unknown';
+        const serviceIdentity =
+          span.resolvedIdentity || span.serviceName || "unknown";
         if (serviceName !== serviceIdentity) {
           const children: any[] = [];
           currentColumn.push({
@@ -2192,7 +2222,9 @@ export default defineComponent({
       });
 
       // Build consolidated patterns for pattern view
-      consolidatedPatterns.value = buildPatternConsolidatedTree(traceTree.value);
+      consolidatedPatterns.value = buildPatternConsolidatedTree(
+        traceTree.value,
+      );
       // console.log('[DEBUG] consolidatedPatterns size:', consolidatedPatterns.value?.size || 0);
       // console.log('[DEBUG] consolidatedPatterns keys:', Array.from(consolidatedPatterns.value?.keys() || []));
       // Pattern consolidation completed successfully
@@ -2257,8 +2289,7 @@ export default defineComponent({
         parentId: span.reference_parent_span_id || "",
         spans: [],
         index: 0,
-        style: {
-        },
+        style: {},
         links: JSON.parse(span.links || "[]"),
         genAiUsage: usage,
         genAiCost: cost,
@@ -2378,9 +2409,7 @@ export default defineComponent({
       });
     };
 
-    const sessionId = computed<string>(() =>
-      resolveSessionId(spanList.value),
-    );
+    const sessionId = computed<string>(() => resolveSessionId(spanList.value));
 
     const copySessionId = () => {
       if (!sessionId.value) return;
@@ -2403,7 +2432,7 @@ export default defineComponent({
       if (customFrom) queryParams.from = customFrom;
       if (customTo) queryParams.to = customTo;
 
-      if(effectiveStreamName.value){
+      if (effectiveStreamName.value) {
         queryParams.stream = effectiveStreamName.value as string;
       }
 
@@ -2622,14 +2651,18 @@ export default defineComponent({
       if (isInputFocused()) return;
       const list = spanList.value;
       if (!list?.length) return;
-      const idx = list.findIndex((s: any) => s.span_id === selectedSpanId.value);
+      const idx = list.findIndex(
+        (s: any) => s.span_id === selectedSpanId.value,
+      );
       if (idx < list.length - 1) updateSelectedSpan(list[idx + 1].span_id);
     };
     const prevSpanHandler = () => {
       if (isInputFocused()) return;
       const list = spanList.value;
       if (!list?.length) return;
-      const idx = list.findIndex((s: any) => s.span_id === selectedSpanId.value);
+      const idx = list.findIndex(
+        (s: any) => s.span_id === selectedSpanId.value,
+      );
       if (idx > 0) updateSelectedSpan(list[idx - 1].span_id);
     };
 
@@ -2686,7 +2719,7 @@ export default defineComponent({
       sessionId,
       copySessionId,
       traceDetailsShareURL,
-      "info": "info",
+      info: "info",
       outlinedPlayCircle: "play-circle",
       redirectToLogs,
       handleTreeViewCorrelatedLogs,
@@ -2765,7 +2798,7 @@ export default defineComponent({
       flatSpans,
       traceMetadata,
       formatLargeNumber,
-      updateActiveTab
+      updateActiveTab,
     };
   },
 });

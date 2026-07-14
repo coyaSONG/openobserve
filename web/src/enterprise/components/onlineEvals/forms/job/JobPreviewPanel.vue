@@ -1,36 +1,72 @@
 <template>
-  <aside class="flex-[3.5] min-w-0 overflow-auto p-2 bg-(--o2-card-bg) rounded-md shadow-[0_0_0.313rem_0.063rem_var(--o2-hover-shadow)]">
-    <section class="py-[14px] px-4 mb-3 border border-(--color-dialog-header-border,var(--o2-border)) rounded-md">
-      <header class="flex items-center gap-[6px] mb-[6px] text-(--color-text-secondary,var(--o2-text-secondary))">
+  <aside
+    class="flex-[3.5] min-w-0 overflow-auto p-2 bg-(--o2-card-bg) rounded-md shadow-[0_0_0.313rem_0.063rem_var(--o2-hover-shadow)]"
+  >
+    <section
+      class="py-[14px] px-4 mb-3 border border-(--color-dialog-header-border,var(--o2-border)) rounded-md"
+      data-test="job-preview-matched-targets"
+    >
+      <header
+        class="flex items-center gap-[6px] mb-[6px] text-(--color-text-secondary,var(--o2-text-secondary))"
+      >
         <OIcon name="visibility" size="xs" />
-        <span class="m-0 text-[0.8125rem] font-semibold text-(--color-text-primary,currentColor)">{{ t("onlineEvals.job.preview.title") }}</span>
+        <span
+          class="m-0 text-[0.8125rem] font-semibold text-(--color-text-primary,currentColor)"
+          >{{ t(`onlineEvals.job.preview.scopes.${targetScope}.title`) }}</span
+        >
       </header>
-      <div v-if="!stream" class="m-0 text-text-secondary text-xs leading-normal">
-        {{ t("onlineEvals.job.preview.hint") }}
+      <div
+        v-if="!stream"
+        class="m-0 text-text-secondary text-xs leading-normal"
+      >
+        {{ t(`onlineEvals.job.preview.scopes.${targetScope}.hint`) }}
       </div>
-      <div v-else-if="!filterReady" class="m-0 text-text-secondary text-xs leading-normal">
+      <div
+        v-else-if="!filterReady"
+        class="m-0 text-text-secondary text-xs leading-normal"
+      >
         {{ t("onlineEvals.job.preview.matchedIncomplete") }}
       </div>
-      <div v-else-if="matchedLoading" class="m-0 text-text-secondary text-xs leading-normal">
-        {{ t("onlineEvals.job.preview.matchedLoading") }}
+      <div
+        v-else-if="matchedLoading"
+        class="m-0 text-text-secondary text-xs leading-normal"
+      >
+        {{ t(`onlineEvals.job.preview.scopes.${targetScope}.matchedLoading`) }}
       </div>
-      <div v-else-if="matchedError" class="m-0 text-xs text-(--o2-status-error-text,#c62828)">
+      <div
+        v-else-if="matchedError"
+        class="m-0 text-xs text-(--o2-status-error-text,#c62828)"
+      >
         {{ t("onlineEvals.job.preview.matchedError") }}
       </div>
       <div v-else class="flex items-baseline gap-1.5">
-        <span class="text-2xl font-bold text-(--color-text-primary,currentColor) [font-variant-numeric:tabular-nums]">{{ formattedCount }}</span>
-        <span class="text-xs text-(--color-text-secondary,var(--o2-text-secondary))">
-          {{ t("onlineEvals.job.preview.matchedSuffix") }}
+        <span
+          class="text-2xl font-bold text-(--color-text-primary,currentColor) [font-variant-numeric:tabular-nums]"
+          >{{ formattedCount }}</span
+        >
+        <span
+          class="text-xs text-(--color-text-secondary,var(--o2-text-secondary))"
+        >
+          {{ t(`onlineEvals.job.preview.scopes.${targetScope}.matchedSuffix`) }}
         </span>
       </div>
     </section>
 
-    <section class="py-[14px] px-4 mb-0 border border-(--color-dialog-header-border,var(--o2-border)) rounded-md">
-      <header class="flex items-center gap-[6px] mb-[6px] text-(--color-text-secondary,var(--o2-text-secondary))">
+    <section
+      class="py-[14px] px-4 mb-0 border border-(--color-dialog-header-border,var(--o2-border)) rounded-md"
+    >
+      <header
+        class="flex items-center gap-[6px] mb-[6px] text-(--color-text-secondary,var(--o2-text-secondary))"
+      >
         <OIcon name="info" size="xs" />
-        <span class="m-0 text-[0.8125rem] font-semibold text-(--color-text-primary,currentColor)">{{ t("onlineEvals.job.preview.summaryTitle") }}</span>
+        <span
+          class="m-0 text-[0.8125rem] font-semibold text-(--color-text-primary,currentColor)"
+          >{{ t("onlineEvals.job.preview.summaryTitle") }}</span
+        >
       </header>
-      <dl class="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 m-0 text-xs [&_dt]:text-text-secondary [&_dd]:m-0 [&_dd]:text-text-primary">
+      <dl
+        class="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 m-0 text-xs [&_dt]:text-text-secondary [&_dd]:m-0 [&_dd]:text-text-primary"
+      >
         <dt>{{ t("onlineEvals.job.preview.summaryName") }}</dt>
         <dd>{{ name || t("onlineEvals.job.preview.emptyValue") }}</dd>
         <dt>{{ t("onlineEvals.job.preview.summaryType") }}</dt>
@@ -52,13 +88,15 @@ import { computed, toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import OIcon from "@/lib/core/Icon/OIcon.vue";
 import OTag from "@/lib/core/Badge/OTag.vue";
-import { useJobMatchedSpans } from "../../composables/useJobMatchedSpans";
+import type { EvalTargetScope } from "@/services/online-evals.service";
+import { useJobMatchedTargets } from "../../composables/useJobMatchedTargets";
 
 const props = defineProps<{
   name: string;
   streamType: string;
+  targetScope: EvalTargetScope;
   mode: "create" | "edit";
-  /** Selected input stream — when empty the Matched Spans card shows the hint. */
+  /** Selected input stream — when empty the matched-target card shows a hint. */
   stream: string;
   /** SQL WHERE body from the filter builder ("" for no filter). */
   filterWhere: string;
@@ -72,10 +110,11 @@ const {
   count: matchedCount,
   isLoading: matchedLoading,
   error: matchedError,
-} = useJobMatchedSpans(
+} = useJobMatchedTargets(
   toRef(props, "stream"),
   toRef(props, "filterWhere"),
   toRef(props, "filterReady"),
+  toRef(props, "targetScope"),
 );
 
 const formattedCount = computed(() =>

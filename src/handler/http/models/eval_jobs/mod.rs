@@ -13,8 +13,12 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use std::collections::BTreeMap;
+
 use config::meta::pipeline::components::ScorerRef;
-use infra::table::online_eval_jobs::{JobInputMapping, SamplingMode};
+use infra::table::online_eval_jobs::{
+    JobInputMapping, SamplingMode, SessionEvalConfig, TargetScope, TraceEvalConfig,
+};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -27,10 +31,19 @@ pub struct EvalJobRequestBody {
     pub description: Option<String>,
     pub stream: String,
     pub stream_type: String,
+    #[serde(default)]
+    #[schema(value_type = String)]
+    pub target_scope: TargetScope,
     pub filter_condition: serde_json::Value,
     pub scorers: Vec<ScorerRef>,
     #[serde(default)]
     pub input_mapping: Option<JobInputMapping>,
+    #[serde(default)]
+    #[schema(value_type = Object)]
+    pub trace_config: Option<TraceEvalConfig>,
+    #[serde(default)]
+    #[schema(value_type = Object)]
+    pub session_config: Option<SessionEvalConfig>,
     #[schema(value_type = String)]
     pub sampling_mode: SamplingMode,
     pub sampling_value: serde_json::Value,
@@ -46,9 +59,15 @@ pub struct EvalJobResponseBody {
     pub description: Option<String>,
     pub stream: String,
     pub stream_type: String,
+    #[schema(value_type = String)]
+    pub target_scope: TargetScope,
     pub filter_condition: serde_json::Value,
     pub scorers: Vec<ScorerRef>,
     pub input_mapping: Option<JobInputMapping>,
+    #[schema(value_type = Object)]
+    pub trace_config: Option<TraceEvalConfig>,
+    #[schema(value_type = Object)]
+    pub session_config: Option<SessionEvalConfig>,
     #[schema(value_type = String)]
     pub sampling_mode: SamplingMode,
     pub sampling_value: serde_json::Value,
@@ -84,6 +103,35 @@ pub struct EvalJobStatusActionResponseBody {
     pub updated_at: i64,
 }
 
+/// HTTP request body for manually evaluating an explicit target with a job's scorers.
+#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ManualEvalJobRequestBody {
+    pub target_id: String,
+    #[serde(default)]
+    pub span_id: Option<String>,
+    #[serde(default)]
+    pub trace_id: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
+    #[schema(value_type = Object)]
+    pub variables: BTreeMap<String, serde_json::Value>,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// HTTP response body for manual evaluation task creation.
+#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ManualEvalJobResponseBody {
+    pub job_id: String,
+    #[schema(value_type = String)]
+    pub target_scope: TargetScope,
+    pub target_id: String,
+    pub tasks_created: usize,
+}
+
 impl TryFrom<EvalJobRequestBody> for infra::table::online_eval_jobs::OnlineEvalJob {
     type Error = &'static str;
 
@@ -102,16 +150,19 @@ impl TryFrom<EvalJobRequestBody> for infra::table::online_eval_jobs::OnlineEvalJ
             return Err("At least one scorer is required");
         }
 
-        Ok(Self {
+        let mut job = Self {
             id: String::new(),
             org_id: String::new(),
             name,
             description: value.description,
             stream,
             stream_type: value.stream_type,
+            target_scope: value.target_scope,
             filter_condition: value.filter_condition,
             scorers: value.scorers,
             input_mapping: value.input_mapping,
+            trace_config: value.trace_config,
+            session_config: value.session_config,
             sampling_mode: value.sampling_mode,
             sampling_value: value.sampling_value,
             status: "draft".to_string(),
@@ -119,7 +170,10 @@ impl TryFrom<EvalJobRequestBody> for infra::table::online_eval_jobs::OnlineEvalJ
             pipeline_id: None,
             created_at: 0,
             updated_at: 0,
-        })
+        };
+        job.apply_target_scope_defaults();
+        job.validate_target_scope()?;
+        Ok(job)
     }
 }
 
@@ -132,9 +186,12 @@ impl From<infra::table::online_eval_jobs::OnlineEvalJob> for EvalJobResponseBody
             description: value.description,
             stream: value.stream,
             stream_type: value.stream_type,
+            target_scope: value.target_scope,
             filter_condition: value.filter_condition,
             scorers: value.scorers,
             input_mapping: value.input_mapping,
+            trace_config: value.trace_config,
+            session_config: value.session_config,
             sampling_mode: value.sampling_mode,
             sampling_value: value.sampling_value,
             status: value.status,
@@ -177,6 +234,7 @@ mod tests {
             description: Some("Nightly faithfulness eval".to_string()),
             stream: "default".to_string(),
             stream_type: "logs".to_string(),
+            target_scope: TargetScope::Span,
             filter_condition: serde_json::json!({"op": "and", "conditions": []}),
             scorers: vec![
                 ScorerRef {
@@ -189,6 +247,8 @@ mod tests {
                 },
             ],
             input_mapping: None,
+            trace_config: None,
+            session_config: None,
             sampling_mode: SamplingMode::Rate,
             sampling_value: serde_json::json!(0.1),
             status: "active".to_string(),
@@ -206,12 +266,15 @@ mod tests {
             description: None,
             stream: "default".to_string(),
             stream_type: "logs".to_string(),
+            target_scope: TargetScope::Span,
             filter_condition: serde_json::json!({}),
             scorers: vec![ScorerRef {
                 id: "s1".to_string(),
                 version: None,
             }],
             input_mapping: None,
+            trace_config: None,
+            session_config: None,
             sampling_mode: SamplingMode::All,
             sampling_value: serde_json::json!(null),
         };
@@ -236,6 +299,7 @@ mod tests {
         assert_eq!(resp.name, "nightly-eval");
         assert_eq!(resp.stream, "default");
         assert_eq!(resp.stream_type, "logs");
+        assert_eq!(resp.target_scope, TargetScope::Span);
         assert_eq!(resp.scorers.len(), 2);
         assert_eq!(resp.sampling_mode, SamplingMode::Rate);
         assert_eq!(resp.status, "active");
@@ -264,6 +328,25 @@ mod tests {
     }
 
     #[test]
+    fn test_manual_eval_job_request_camel_case_deserialization() {
+        let json = r#"{
+            "targetId": "trace-1",
+            "traceId": "trace-1",
+            "sessionId": "session-1",
+            "variables": { "input": "hello" },
+            "reason": "operator retry"
+        }"#;
+
+        let body: ManualEvalJobRequestBody = serde_json::from_str(json).unwrap();
+
+        assert_eq!(body.target_id, "trace-1");
+        assert_eq!(body.trace_id.as_deref(), Some("trace-1"));
+        assert_eq!(body.session_id.as_deref(), Some("session-1"));
+        assert_eq!(body.variables["input"], serde_json::json!("hello"));
+        assert_eq!(body.reason.as_deref(), Some("operator retry"));
+    }
+
+    #[test]
     fn test_eval_job_request_body_camel_case_deserialization() {
         let json = r#"{
             "name": "j",
@@ -279,6 +362,7 @@ mod tests {
         assert_eq!(body.sampling_mode, SamplingMode::Rate);
         assert!(body.input_mapping.is_none());
         assert!(body.description.is_none());
+        assert_eq!(body.target_scope, TargetScope::Span);
     }
 
     #[test]
@@ -336,5 +420,68 @@ mod tests {
         }"#;
 
         assert!(serde_json::from_str::<EvalJobRequestBody>(json).is_err());
+    }
+
+    #[test]
+    fn test_eval_job_request_body_trace_scope_defaults_config() {
+        let json = r#"{
+            "name": "j",
+            "stream": "traces",
+            "streamType": "traces",
+            "targetScope": "trace",
+            "filterCondition": {},
+            "scorers": ["scorer-1"],
+            "samplingMode": "all",
+            "samplingValue": null
+        }"#;
+
+        let body: EvalJobRequestBody = serde_json::from_str(json).unwrap();
+        let job = infra::table::online_eval_jobs::OnlineEvalJob::try_from(body).unwrap();
+
+        assert_eq!(job.target_scope, TargetScope::Trace);
+        assert_eq!(
+            job.trace_config.unwrap().idle_window_secs,
+            infra::table::online_eval_jobs::DEFAULT_TRACE_IDLE_WINDOW_SECS
+        );
+        assert!(job.session_config.is_none());
+    }
+
+    #[test]
+    fn test_eval_job_request_body_rejects_invalid_completion_window() {
+        let json = r#"{
+            "name": "j",
+            "stream": "traces",
+            "streamType": "traces",
+            "targetScope": "session",
+            "sessionConfig": { "idleWindowSecs": 60, "maxAgeSecs": 30 },
+            "filterCondition": {},
+            "scorers": ["scorer-1"],
+            "samplingMode": "all",
+            "samplingValue": null
+        }"#;
+
+        let body: EvalJobRequestBody = serde_json::from_str(json).unwrap();
+        let err = infra::table::online_eval_jobs::OnlineEvalJob::try_from(body).unwrap_err();
+
+        assert_eq!(err, "Completion idle window cannot exceed max age");
+    }
+
+    #[test]
+    fn test_eval_job_request_body_rejects_invalid_target_scope() {
+        let json = r#"{
+            "name": "j",
+            "stream": "traces",
+            "streamType": "traces",
+            "targetScope": "bogus",
+            "filterCondition": {},
+            "scorers": ["scorer-1"],
+            "samplingMode": "all",
+            "samplingValue": null
+        }"#;
+
+        let body: EvalJobRequestBody = serde_json::from_str(json).unwrap();
+        let err = infra::table::online_eval_jobs::OnlineEvalJob::try_from(body).unwrap_err();
+
+        assert_eq!(err, "Invalid target scope");
     }
 }

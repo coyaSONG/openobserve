@@ -8,6 +8,7 @@
 import http from "@/services/http";
 
 export type EvalJobStatus = "draft" | "active" | "paused" | "degraded" | "archived";
+export type EvalTargetScope = "span" | "trace" | "session";
 export type SamplingMode = "rate" | "all" | "count";
 export type ScorerType = "llm_judge" | "remote";
 export type ScoreDataType = "numeric" | "categorical" | "boolean";
@@ -108,11 +109,17 @@ export interface EvalJob {
   stream: string;
   streamType?: string;
   stream_type?: string;
+  targetScope?: EvalTargetScope;
+  target_scope?: EvalTargetScope;
   filterCondition?: any;
   filter_condition?: any;
   scorers: EvalJobScorerRef[];
   inputMapping?: Record<string, Record<string, string>> | null;
   input_mapping?: Record<string, Record<string, string>> | null;
+  traceConfig?: CompletionWindowConfig | null;
+  trace_config?: CompletionWindowConfig | null;
+  sessionConfig?: CompletionWindowConfig | null;
+  session_config?: CompletionWindowConfig | null;
   samplingMode?: SamplingMode;
   sampling_mode?: SamplingMode;
   samplingValue?: any;
@@ -189,11 +196,36 @@ export interface EvalJobPayload {
   description?: string | null;
   stream: string;
   streamType: string;
+  targetScope: EvalTargetScope;
   filterCondition: any;
   scorers: ScorerRef[];
   inputMapping?: Record<string, Record<string, string>> | null;
+  traceConfig?: CompletionWindowConfig | null;
+  sessionConfig?: CompletionWindowConfig | null;
   samplingMode: SamplingMode;
   samplingValue: any;
+}
+
+export interface CompletionWindowConfig {
+  idleWindowSecs: number;
+  maxAgeSecs: number;
+  endSignal?: any;
+}
+
+export interface ManualEvalJobPayload {
+  targetId: string;
+  spanId?: string | null;
+  traceId?: string | null;
+  sessionId?: string | null;
+  variables?: Record<string, any>;
+  reason?: string | null;
+}
+
+export interface ManualEvalJobResult {
+  jobId: string;
+  targetScope: EvalTargetScope;
+  targetId: string;
+  tasksCreated: number;
 }
 
 const unwrapList = <T>(response: any, key = "list"): T[] => {
@@ -284,6 +316,12 @@ const onlineEvalsService = {
       (await http().post(`/api/${orgId}/eval_jobs/${jobId}/activate`, {})).data,
     pause: async (orgId: string, jobId: string): Promise<EvalJob> =>
       (await http().post(`/api/${orgId}/eval_jobs/${jobId}/pause`, {})).data,
+    manualEval: async (
+      orgId: string,
+      jobId: string,
+      payload: ManualEvalJobPayload,
+    ): Promise<ManualEvalJobResult> =>
+      (await http().post(`/api/${orgId}/eval_jobs/${jobId}/manual_eval`, payload)).data,
   },
 };
 

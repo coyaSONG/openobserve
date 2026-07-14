@@ -1,10 +1,56 @@
 ﻿<template>
-  <section class="flex flex-col gap-3 px-5 pt-4 pb-6 min-h-full overflow-auto" data-test="quality-detail-panel">
+  <section
+    class="flex flex-col gap-3 px-5 pt-4 pb-6 min-h-full overflow-auto"
+    data-test="quality-detail-panel"
+  >
     <!-- Title row + type badge + version + description moved up into the
          ODrawer header (QualityPage) so the panel content starts straight
          from the KPI tiles without a duplicated identification block. -->
 
-    <div v-if="isLoading && !hasScores" class="qdp__loading">
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--o2-border-color)] bg-[var(--o2-card-bg)] px-3 py-2"
+      data-test="quality-detail-scope-filter"
+    >
+      <div>
+        <div class="text-[11px] font-semibold text-[var(--o2-text-primary)]">
+          {{ t("onlineEvals.quality.scopes.filterLabel") }}
+        </div>
+        <div class="text-[10px] text-[var(--o2-text-muted)]">
+          {{ t("onlineEvals.quality.scopes.filterHint") }}
+        </div>
+      </div>
+      <div
+        class="inline-flex flex-wrap items-center gap-1 rounded-md bg-[color-mix(in_srgb,var(--color-text-secondary)_8%,transparent)] p-1"
+        role="group"
+        :aria-label="t('onlineEvals.quality.scopes.filterLabel')"
+      >
+        <button
+          v-for="option in scopeOptions"
+          :key="option.id"
+          type="button"
+          class="inline-flex min-h-7 items-center gap-1.5 rounded px-2 py-1 text-[11px] font-medium transition-colors"
+          :class="
+            option.id === scope
+              ? 'bg-[var(--o2-card-bg)] text-[var(--o2-text-primary)] shadow-sm ring-1 ring-[var(--o2-border-color)]'
+              : 'text-[var(--o2-text-secondary)] hover:bg-[var(--o2-card-bg)] hover:text-[var(--o2-text-primary)]'
+          "
+          :aria-pressed="option.id === scope"
+          :data-test="`quality-detail-scope-${option.id}`"
+          @click="emit('update:scope', option.id)"
+        >
+          <span>{{ t(`onlineEvals.quality.scopes.${option.id}`) }}</span>
+          <span
+            class="rounded-full bg-[color-mix(in_srgb,var(--color-text-secondary)_8%,transparent)] px-1.5 py-0.5 text-[10px] leading-none [font-variant-numeric:tabular-nums]"
+          >
+            {{ compactCount(option.count) }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Hide the previous scope's values while a new scope is loading. This
+         keeps the selected chip and the visible data from briefly disagreeing. -->
+    <div v-if="isLoading" class="qdp__loading">
       <OSpinner size="sm" />
       <span>{{ t("onlineEvals.quality.detail.loading") }}</span>
     </div>
@@ -12,123 +58,239 @@
     <!-- No scores landed for this config in the window: show one focused
          empty state (same OEmptyState used across list pages) instead of a
          grid of dashed KPI cards + a chart placeholder. -->
-    <div v-else-if="!hasScores" class="qdp__empty">
+    <div
+      v-else-if="!hasScores && runs.length === 0 && !runsLoading"
+      class="qdp__empty"
+    >
       <OEmptyState
         size="block"
         illustration="hourglass"
-        :title="t('onlineEvals.quality.detail.empty.title')"
-        :description="t('onlineEvals.quality.detail.empty.description')"
+        :title="emptyTitle"
+        :description="emptyDescription"
         data-test="quality-detail-empty"
       />
     </div>
 
     <template v-else>
-      <!-- KPI tiles reuse the exact card layout + text styles as the LLM
-           Sessions detail page (.kpi-card) so the AI module stays visually
-           consistent across pages. -->
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5">
-        <div
-          v-for="kpi in kpis"
-          :key="kpi.id"
-          class="kpi-card rounded-lg flex flex-col px-[0.875rem] pt-[0.625rem] pb-[0.625rem] gap-[0.25rem] bg-(--o2-card-bg) border border-(--o2-border-color) transition-shadow duration-200"
-          :data-test="`quality-detail-kpi-${kpi.id}`"
-        >
-          <div class="text-[0.7rem] font-semibold text-[var(--o2-text-muted)]">
-            {{ kpiTitle(kpi) }}
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--o2-border-color)] bg-[var(--o2-card-bg)] px-3 py-2.5"
+        data-test="quality-detail-health-summary"
+      >
+        <div class="min-w-0">
+          <div
+            class="text-[10px] font-semibold uppercase tracking-wide text-[var(--o2-text-muted)]"
+          >
+            {{ t("onlineEvals.quality.detail.health.title") }}
           </div>
-          <div class="flex items-baseline gap-[0.2rem]">
-            <span class="text-[1.4rem] font-bold leading-none text-[var(--o2-text-primary)]">
-              {{ formatKpi(kpi) }}
-            </span>
+          <div
+            class="mt-0.5 truncate text-[11px] text-[var(--o2-text-secondary)]"
+            :title="healthSummary"
+          >
+            {{ healthSummary }}
           </div>
         </div>
+        <OTag
+          type="qualityStatus"
+          :value="healthStatus"
+          :label="t(`onlineEvals.quality.overview.status.${healthStatus}`)"
+        />
       </div>
 
-      <section v-if="dataType === 'numeric'" class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md">
-        <header class="mb-[6px]">
-          <h4 class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)">
-            {{ t("onlineEvals.quality.detail.trendTitle") }}
-            <span class="font-normal text-(--color-text-secondary,var(--o2-text-secondary)) text-[11px]">— {{ config.name }}</span>
-          </h4>
-        </header>
-        <div class="h-[260px]">
-          <QualityTrendChart
-            v-if="numericTrend.length > 0"
-            :points="numericTrend"
-            :threshold="numericThreshold"
-            :y-min="numericRange?.min ?? null"
-            :y-max="numericRange?.max ?? null"
-            :legend-avg="t('onlineEvals.quality.detail.legendAvg')"
-            :legend-p95="t('onlineEvals.quality.detail.legendP95')"
-            :legend-threshold-fmt="t('onlineEvals.quality.detail.legendThreshold')"
-          />
-          <p v-else class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))">{{ t("onlineEvals.quality.detail.noData") }}</p>
+      <template v-if="hasScores">
+        <!-- KPI tiles reuse the exact card layout + text styles as the LLM
+           Sessions detail page (.kpi-card) so the AI module stays visually
+           consistent across pages. -->
+        <div
+          class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5"
+        >
+          <div
+            v-for="kpi in kpis"
+            :key="kpi.id"
+            class="kpi-card rounded-lg flex flex-col px-[0.875rem] pt-[0.625rem] pb-[0.625rem] gap-[0.25rem] bg-(--o2-card-bg) border border-(--o2-border-color) transition-shadow duration-200"
+            :data-test="`quality-detail-kpi-${kpi.id}`"
+          >
+            <div
+              class="text-[0.7rem] font-semibold text-[var(--o2-text-muted)]"
+            >
+              {{ kpiTitle(kpi) }}
+            </div>
+            <div class="flex items-baseline gap-[0.2rem]">
+              <span
+                class="text-[1.4rem] font-bold leading-none text-[var(--o2-text-primary)]"
+              >
+                {{ formatKpi(kpi) }}
+              </span>
+            </div>
+          </div>
         </div>
-      </section>
 
-      <section v-if="dataType === 'numeric'" class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md">
-        <header class="mb-[6px]">
-          <h4 class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)">{{ t("onlineEvals.quality.detail.distributionTitle") }}</h4>
-        </header>
-        <div class="h-[220px]">
-          <QualityDistributionChart
-            v-if="numericDistribution.length > 0"
-            :buckets="numericDistribution"
-            :threshold="numericThreshold"
-            :legend-healthy="t('onlineEvals.quality.detail.legendHealthy')"
-            :legend-unhealthy="t('onlineEvals.quality.detail.legendUnhealthy')"
-          />
-          <p v-else class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))">{{ t("onlineEvals.quality.detail.noData") }}</p>
-        </div>
-      </section>
+        <section
+          v-if="dataType === 'numeric'"
+          class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md"
+        >
+          <header class="mb-[6px]">
+            <h4
+              class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)"
+            >
+              {{ t("onlineEvals.quality.detail.trendTitle") }}
+              <span
+                class="font-normal text-(--color-text-secondary,var(--o2-text-secondary)) text-[11px]"
+                >— {{ config.name }}</span
+              >
+            </h4>
+          </header>
+          <div class="h-[260px]">
+            <QualityTrendChart
+              v-if="numericTrend.length > 0"
+              :points="numericTrend"
+              :threshold="numericThreshold"
+              :y-min="numericRange?.min ?? null"
+              :y-max="numericRange?.max ?? null"
+              :legend-avg="t('onlineEvals.quality.detail.legendAvg')"
+              :legend-p95="t('onlineEvals.quality.detail.legendP95')"
+              :legend-threshold-fmt="
+                t('onlineEvals.quality.detail.legendThreshold')
+              "
+            />
+            <p
+              v-else
+              class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))"
+            >
+              {{ t("onlineEvals.quality.detail.noData") }}
+            </p>
+          </div>
+        </section>
 
-      <section v-if="dataType === 'boolean'" class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md">
-        <header class="mb-[6px]">
-          <h4 class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)">
-            {{ t("onlineEvals.quality.detail.passRateTitle") }}
-            <span class="font-normal text-(--color-text-secondary,var(--o2-text-secondary)) text-[11px]">— {{ config.name }}</span>
-          </h4>
-        </header>
-        <div class="h-[260px]">
-          <QualityBooleanTrendChart
-            v-if="booleanTrendSeries.length > 0"
-            :series="booleanTrendSeries"
-            :points="booleanTrend"
-            :legend-pass-rate="t('onlineEvals.quality.detail.legendHealthy')"
-          />
-          <p v-else class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))">{{ t("onlineEvals.quality.detail.noData") }}</p>
-        </div>
-      </section>
+        <section
+          v-if="dataType === 'numeric'"
+          class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md"
+        >
+          <header class="mb-[6px]">
+            <h4
+              class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)"
+            >
+              {{ t("onlineEvals.quality.detail.distributionTitle") }}
+            </h4>
+          </header>
+          <div class="h-[220px]">
+            <QualityDistributionChart
+              v-if="numericDistribution.length > 0"
+              :buckets="numericDistribution"
+              :threshold="numericThreshold"
+              :legend-healthy="t('onlineEvals.quality.detail.legendHealthy')"
+              :legend-unhealthy="
+                t('onlineEvals.quality.detail.legendUnhealthy')
+              "
+            />
+            <p
+              v-else
+              class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))"
+            >
+              {{ t("onlineEvals.quality.detail.noData") }}
+            </p>
+          </div>
+        </section>
 
-      <section v-if="dataType === 'boolean'" class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md">
-        <header class="mb-[6px]">
-          <h4 class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)">{{ t("onlineEvals.quality.detail.trueFalseTitle") }}</h4>
-        </header>
-        <div class="h-[120px]">
-          <QualityBooleanBarsChart
-            v-if="booleanCounts.trueCount + booleanCounts.falseCount > 0"
-            :true-count="booleanCounts.trueCount"
-            :false-count="booleanCounts.falseCount"
-            :legend-true="`true (${booleanCounts.trueCount})`"
-            :legend-false="`false (${booleanCounts.falseCount})`"
-          />
-          <p v-else class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))">{{ t("onlineEvals.quality.detail.noData") }}</p>
-        </div>
-      </section>
+        <section
+          v-if="dataType === 'boolean'"
+          class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md"
+        >
+          <header class="mb-[6px]">
+            <h4
+              class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)"
+            >
+              {{ booleanRateTitle }}
+              <span
+                class="font-normal text-(--color-text-secondary,var(--o2-text-secondary)) text-[11px]"
+                >— {{ config.name }}</span
+              >
+            </h4>
+          </header>
+          <div class="h-[260px]">
+            <QualityBooleanTrendChart
+              v-if="booleanTrendSeries.length > 0"
+              :series="booleanTrendSeries"
+              :points="booleanTrend"
+              :legend-pass-rate="booleanRateLegend"
+            />
+            <p
+              v-else
+              class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))"
+            >
+              {{ t("onlineEvals.quality.detail.noData") }}
+            </p>
+          </div>
+        </section>
 
-      <section v-if="dataType === 'categorical'" class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md">
-        <header class="mb-[6px]">
-          <h4 class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)">{{ t("onlineEvals.quality.detail.categoryDistributionTitle") }}</h4>
-        </header>
-        <div class="h-[260px]">
-          <QualityCategoryBarsChart
-            v-if="categoricalRows.length > 0"
-            :rows="categoricalRows"
-            :healthy-categories="healthyCategories"
-          />
-          <p v-else class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))">{{ t("onlineEvals.quality.detail.noData") }}</p>
-        </div>
-      </section>
+        <section
+          v-if="dataType === 'boolean'"
+          class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md"
+        >
+          <header class="mb-[6px]">
+            <h4
+              class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)"
+            >
+              {{ t("onlineEvals.quality.detail.trueFalseTitle") }}
+            </h4>
+          </header>
+          <div class="h-[120px]">
+            <QualityBooleanBarsChart
+              v-if="booleanCounts.trueCount + booleanCounts.falseCount > 0"
+              :true-count="booleanCounts.trueCount"
+              :false-count="booleanCounts.falseCount"
+              :legend-true="`true (${booleanCounts.trueCount})`"
+              :legend-false="`false (${booleanCounts.falseCount})`"
+            />
+            <p
+              v-else
+              class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))"
+            >
+              {{ t("onlineEvals.quality.detail.noData") }}
+            </p>
+          </div>
+        </section>
+
+        <section
+          v-if="dataType === 'categorical'"
+          class="card-container py-3 px-[14px] pb-[14px] bg-(--o2-card-bg) border border-(--color-dialog-header-border,var(--o2-border)) rounded-md"
+        >
+          <header class="mb-[6px]">
+            <h4
+              class="m-0 text-[13px] font-semibold text-(--color-text-primary,currentColor)"
+            >
+              {{ t("onlineEvals.quality.detail.categoryDistributionTitle") }}
+            </h4>
+          </header>
+          <div class="h-[260px]">
+            <QualityCategoryBarsChart
+              v-if="categoricalRows.length > 0"
+              :rows="categoricalRows"
+              :healthy-categories="healthyCategories"
+            />
+            <p
+              v-else
+              class="m-0 h-full flex items-center justify-center text-xs text-(--color-text-secondary,var(--o2-text-secondary))"
+            >
+              {{ t("onlineEvals.quality.detail.noData") }}
+            </p>
+          </div>
+        </section>
+      </template>
+
+      <QualityRunsTable
+        :config="config"
+        :rows="runs"
+        :counts="runsCounts"
+        :active-filter="runsFilter"
+        :current-page="runsCurrentPage"
+        :page-size="runsPageSize"
+        :total-count="runsTotalCount"
+        :is-loading="runsLoading"
+        :error="runsError"
+        @open-run="emit('open-run', $event)"
+        @filter-change="emit('runs-filter-change', $event)"
+        @pagination-change="emit('runs-pagination-change', $event)"
+      />
     </template>
   </section>
 </template>
@@ -138,6 +300,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import OSpinner from "@/lib/feedback/Spinner/OSpinner.vue";
 import OEmptyState from "@/lib/core/EmptyState/OEmptyState.vue";
+import OTag from "@/lib/core/Badge/OTag.vue";
 import type { ScoreConfig } from "@/services/online-evals.service";
 import type {
   BooleanAggRow,
@@ -150,11 +313,21 @@ import type {
   DistributionBucket,
   TrendPoint,
 } from "../composables/useQualityDetailCharts";
+import type { QualityScope, ScopeCounts } from "../utils/qualityScope";
+import { healthyBooleanValue } from "../utils/qualitySummary";
+import { thresholdForConfig } from "../utils/scoreThreshold";
+import type {
+  QualityRunCounts,
+  QualityRunFilter,
+  QualityRunRow,
+  QualityRunsPagination,
+} from "../composables/useQualityRuns";
 import QualityTrendChart from "./QualityTrendChart.vue";
 import QualityDistributionChart from "./QualityDistributionChart.vue";
 import QualityBooleanTrendChart from "./QualityBooleanTrendChart.vue";
 import QualityBooleanBarsChart from "./QualityBooleanBarsChart.vue";
 import QualityCategoryBarsChart from "./QualityCategoryBarsChart.vue";
+import QualityRunsTable from "./QualityRunsTable.vue";
 
 const props = defineProps<{
   config: ScoreConfig;
@@ -170,18 +343,120 @@ const props = defineProps<{
   booleanTrend: BooleanTrendPoint[];
   booleanTrendSeries: BooleanTrendSeries[];
   categoricalRows: CategoricalAggRow[];
+  scope: QualityScope;
+  scopeCounts: ScopeCounts;
+  runs: QualityRunRow[];
+  runsCounts: QualityRunCounts;
+  runsFilter: QualityRunFilter;
+  runsCurrentPage: number;
+  runsPageSize: number;
+  runsTotalCount: number;
+  runsLoading: boolean;
+  runsError: string | null;
 }>();
 
 const emit = defineEmits<{
   (e: "back"): void;
+  (e: "update:scope", value: QualityScope): void;
+  (e: "open-run", value: QualityRunRow): void;
+  (e: "runs-filter-change", value: QualityRunFilter): void;
+  (e: "runs-pagination-change", value: QualityRunsPagination): void;
 }>();
 
 const { t } = useI18n();
+
+const threshold = computed(() => thresholdForConfig(props.config));
+const unhealthyKpi = computed(() =>
+  props.kpis.find((kpi) => kpi.id === "unhealthy"),
+);
+const healthStatus = computed<
+  "healthy" | "unhealthy" | "noThreshold" | "noData"
+>(() => {
+  if (threshold.value.unhealthyExpr == null) return "noThreshold";
+  if (!props.hasScores) return "noData";
+  const unhealthy = unhealthyKpi.value?.value;
+  return typeof unhealthy === "number" && unhealthy > 0
+    ? "unhealthy"
+    : "healthy";
+});
+
+const healthSummary = computed(() => {
+  if (threshold.value.unhealthyExpr == null) {
+    return t("onlineEvals.quality.detail.health.noThreshold");
+  }
+  const unhealthy = unhealthyKpi.value?.value;
+  if (typeof unhealthy !== "number") {
+    return t("onlineEvals.quality.detail.health.thresholdOnly", {
+      threshold: threshold.value.label,
+    });
+  }
+  return t("onlineEvals.quality.detail.health.summary", {
+    percent: unhealthy.toFixed(1),
+    threshold: threshold.value.label,
+  });
+});
+
+const scopeOptions = computed(() => [
+  {
+    id: "all" as const,
+    count:
+      props.scopeCounts.span +
+      props.scopeCounts.trace +
+      props.scopeCounts.session,
+  },
+  { id: "span" as const, count: props.scopeCounts.span },
+  { id: "trace" as const, count: props.scopeCounts.trace },
+  { id: "session" as const, count: props.scopeCounts.session },
+]);
+
+const emptyDescription = computed(() => {
+  if (props.scope === "all") {
+    return t("onlineEvals.quality.detail.empty.description");
+  }
+  return t("onlineEvals.quality.detail.empty.descriptionScoped", {
+    scope: t(`onlineEvals.quality.scopes.${props.scope}`),
+  });
+});
+
+const emptyTitle = computed(() => {
+  if (props.scope === "all") {
+    return t("onlineEvals.quality.detail.empty.title");
+  }
+  return t("onlineEvals.quality.detail.empty.titleScoped", {
+    scope: t(`onlineEvals.quality.scopes.${props.scope}`),
+  });
+});
+
+const booleanRateHasThreshold = computed(
+  () => healthyBooleanValue(props.config) != null,
+);
+
+const booleanRateTitle = computed(() =>
+  t(
+    booleanRateHasThreshold.value
+      ? "onlineEvals.quality.detail.healthyRateTitle"
+      : "onlineEvals.quality.detail.trueRateTitle",
+  ),
+);
+
+const booleanRateLegend = computed(() =>
+  t(
+    booleanRateHasThreshold.value
+      ? "onlineEvals.quality.detail.legendHealthyRate"
+      : "onlineEvals.quality.detail.legendTrueRate",
+  ),
+);
 
 function toNumber(v: unknown): number {
   if (v == null) return 0;
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+function compactCount(value: number): string {
+  if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  return String(Math.round(value));
 }
 
 const booleanCounts = computed(() => ({
@@ -191,7 +466,8 @@ const booleanCounts = computed(() => ({
 
 const healthyCategories = computed<string[]>(() => {
   const ht: any =
-    (props.config as any).healthyThreshold ?? (props.config as any).healthy_threshold;
+    (props.config as any).healthyThreshold ??
+    (props.config as any).healthy_threshold;
   return ht?.healthy_categories || ht?.healthyCategories || [];
 });
 

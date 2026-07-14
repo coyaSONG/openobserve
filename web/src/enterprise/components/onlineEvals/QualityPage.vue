@@ -37,7 +37,10 @@
       :count="visibleKpis.length"
       class="px-4"
     />
-    <section v-else class="quality-page__kpis grid gap-[10px] px-4" aria-label="Tier 1 KPIs"
+    <section
+      v-else
+      class="quality-page__kpis grid gap-[10px] px-4"
+      aria-label="Tier 1 KPIs"
       style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))"
     >
       <QualityKpiCard
@@ -52,7 +55,8 @@
          row opens the detail in a right-side ODrawer (70% width) instead
          of replacing the whole page. The user keeps full context of the
          list behind the drawer. -->
-    <div class="quality-page__tier2 grid gap-3 min-h-0 flex-1"
+    <div
+      class="quality-page__tier2 grid gap-3 min-h-0 flex-1"
       style="grid-template-columns: minmax(0, 1fr)"
     >
       <QualityScoreConfigsTable
@@ -77,9 +81,12 @@
         <span
           class="qpd-type inline-flex py-0 px-1 rounded-[2px] font-bold text-[13px] leading-[1.4] tracking-[0.02em]"
           :class="{
-            'bg-[color-mix(in_srgb,#6b76e3_14%,transparent)] text-[#4f5bcf]': detailDataType === 'numeric',
-            'bg-[color-mix(in_srgb,#9333ea_14%,transparent)] text-[#7c3aed]': detailDataType === 'categorical',
-            'bg-[color-mix(in_srgb,#16a34a_14%,transparent)] text-[#15803d]': detailDataType === 'boolean',
+            'bg-[color-mix(in_srgb,#6b76e3_14%,transparent)] text-[#4f5bcf]':
+              detailDataType === 'numeric',
+            'bg-[color-mix(in_srgb,#9333ea_14%,transparent)] text-[#7c3aed]':
+              detailDataType === 'categorical',
+            'bg-[color-mix(in_srgb,#16a34a_14%,transparent)] text-[#15803d]':
+              detailDataType === 'boolean',
           }"
           data-test="quality-detail-type-badge"
         >
@@ -99,7 +106,7 @@
         :data-type="detailDataType"
         :kpis="detailKpis"
         :has-scores="detailHasScores"
-        :is-loading="isDetailLoading"
+        :is-loading="isDetailLoading || isChartsLoading"
         :numeric-trend="numericTrend"
         :numeric-distribution="numericDistribution"
         :numeric-threshold="numericThreshold"
@@ -108,6 +115,20 @@
         :boolean-trend="booleanTrend"
         :boolean-trend-series="booleanTrendSeries"
         :categorical-rows="categoricalRows"
+        :scope="detailScope"
+        :scope-counts="selectedConfigScopeCounts"
+        :runs="qualityRuns"
+        :runs-counts="runsCounts"
+        :runs-filter="runsFilter"
+        :runs-current-page="runsCurrentPage"
+        :runs-page-size="runsPageSize"
+        :runs-total-count="runsTotalCount"
+        :runs-loading="isRunsLoading"
+        :runs-error="runsError"
+        @update:scope="detailScope = $event"
+        @open-run="openEvaluationRun"
+        @runs-filter-change="setRunsFilter"
+        @runs-pagination-change="setRunsPagination"
         @back="clearSelection"
       />
     </ODrawer>
@@ -126,6 +147,10 @@ import {
 } from "./composables/useQualityScoreConfigs";
 import { useQualityConfigDetail } from "./composables/useQualityConfigDetail";
 import { useQualityDetailCharts } from "./composables/useQualityDetailCharts";
+import {
+  useQualityRuns,
+  type QualityRunRow,
+} from "./composables/useQualityRuns";
 import QualityKpiCard from "./quality/QualityKpiCard.vue";
 import QualityKpiSkeleton from "./quality/QualityKpiSkeleton.vue";
 import QualityScoreConfigsTable from "./quality/QualityScoreConfigsTable.vue";
@@ -134,6 +159,7 @@ import ODrawer from "@/lib/overlay/Drawer/ODrawer.vue";
 import OSelect from "@/lib/forms/Select/OSelect.vue";
 import SkeletonBox from "@/components/shared/SkeletonBox.vue";
 import type { AgentFilterSelection } from "./utils/agentFilterSql";
+import type { QualityScope, ScopeCounts } from "./utils/qualityScope";
 
 const props = defineProps<{
   scoreConfigs: ScoreConfig[];
@@ -203,11 +229,23 @@ const {
 } = useQualityScoreConfigs(scoreConfigsRef, dateWindowRef, agentFilterRef);
 
 const selectedConfigId = ref<string | null>(routeConfigId());
+const detailScope = ref<QualityScope>("all");
 
 const selectedConfig = computed<ScoreConfig | null>(() => {
   const id = selectedConfigId.value;
   if (!id) return null;
   return props.scoreConfigs.find((c) => String(c.id) === id) ?? null;
+});
+
+const EMPTY_SCOPE_COUNTS: ScopeCounts = { span: 0, trace: 0, session: 0 };
+const selectedConfigScopeCounts = computed<ScopeCounts>(() => {
+  const id = selectedConfigId.value;
+  if (!id) return EMPTY_SCOPE_COUNTS;
+  return (
+    configRows.value.find(
+      (row) => String(row.config.id) === id || String(row.configId) === id,
+    )?.scopeCounts ?? EMPTY_SCOPE_COUNTS
+  );
 });
 
 const {
@@ -218,7 +256,12 @@ const {
   booleanAgg,
   categoricalRows,
   refresh: refreshDetail,
-} = useQualityConfigDetail(selectedConfig, dateWindowRef, agentFilterRef);
+} = useQualityConfigDetail(
+  selectedConfig,
+  dateWindowRef,
+  agentFilterRef,
+  detailScope,
+);
 
 const {
   isLoading: isChartsLoading,
@@ -227,7 +270,26 @@ const {
   booleanTrend,
   booleanTrendSeries,
   refresh: refreshCharts,
-} = useQualityDetailCharts(selectedConfig, dateWindowRef, agentFilterRef);
+} = useQualityDetailCharts(
+  selectedConfig,
+  dateWindowRef,
+  agentFilterRef,
+  detailScope,
+);
+
+const {
+  runs: qualityRuns,
+  counts: runsCounts,
+  activeFilter: runsFilter,
+  currentPage: runsCurrentPage,
+  pageSize: runsPageSize,
+  totalCount: runsTotalCount,
+  isLoading: isRunsLoading,
+  error: runsError,
+  refresh: refreshRuns,
+  setFilter: setRunsFilter,
+  setPagination: setRunsPagination,
+} = useQualityRuns(selectedConfig, dateWindowRef, agentFilterRef, detailScope);
 
 const numericThreshold = computed(() => {
   const cfg = selectedConfig.value;
@@ -255,6 +317,7 @@ async function refreshAll() {
     refreshConfigs(),
     refreshDetail(),
     refreshCharts(),
+    refreshRuns(),
   ]);
 }
 
@@ -263,7 +326,8 @@ const isAnyLoading = computed(
     isLoading.value ||
     isConfigsLoading.value ||
     isDetailLoading.value ||
-    isChartsLoading.value,
+    isChartsLoading.value ||
+    isRunsLoading.value,
 );
 
 // Surface refresh + an aggregated loading flag so OnlineEvals can drive the
@@ -275,7 +339,9 @@ defineExpose({ refreshAll, isAnyLoading });
  * so a refresh gives clear feedback instead of leaving the cards frozen. Also
  * shown during the agent-list fetch (the phase before the KPI query starts) so
  * the page reads as loading from the very start of a reload. */
-const showKpiSkeleton = computed(() => isLoading.value || !!props.agentsLoading);
+const showKpiSkeleton = computed(
+  () => isLoading.value || !!props.agentsLoading,
+);
 
 // The parent (OnlineEvals) owns every reload trigger — mount, refresh button,
 // date-time change, and agent change — and calls `refreshAll()` / `refreshConfigs()`
@@ -303,11 +369,17 @@ watch(
   () => route.query.config,
   () => {
     const id = routeConfigId();
-    if (id !== selectedConfigId.value) selectedConfigId.value = id;
+    if (id !== selectedConfigId.value) {
+      detailScope.value = "all";
+      selectedConfigId.value = id;
+    }
   },
 );
 
 function selectConfig(row: ScoreConfigRow) {
+  // Reset before changing the config so its composable watcher never runs a
+  // request for the new config with the previous config's narrow scope.
+  detailScope.value = "all";
   selectedConfigId.value = String(row.config.id);
   const query: Record<string, any> = {
     ...route.query,
@@ -321,6 +393,26 @@ function clearSelection() {
   const query: Record<string, any> = { ...route.query };
   delete query.config;
   router.replace({ name: route.name as string, query }).catch(() => {});
+}
+
+function openEvaluationRun(run: QualityRunRow) {
+  if (!run.evaluatorTraceId) return;
+  const timestampUs = run.timestampMs > 0 ? run.timestampMs * 1000 : 0;
+  const query: Record<string, any> = {
+    stream: "_evaluator",
+    trace_id: run.evaluatorTraceId,
+    from: timestampUs
+      ? Math.max(0, timestampUs - 60_000_000)
+      : props.dateWindow.startUs,
+    to: timestampUs ? timestampUs + 3_600_000_000 : props.dateWindow.endUs,
+    org_identifier: route.query.org_identifier,
+  };
+  if (run.evaluatorSpanId) query.span_id = run.evaluatorSpanId;
+  const routeTarget = router.resolve({
+    name: "traceDetails",
+    query,
+  });
+  window.open(routeTarget.href, "_blank", "noopener,noreferrer");
 }
 
 // ODrawer drives its `:open` via the presence of a selected config. Opening

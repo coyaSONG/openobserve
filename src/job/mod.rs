@@ -613,8 +613,9 @@ pub async fn init() -> Result<(), anyhow::Error> {
     tokio::task::spawn(service_graph::run());
     #[cfg(feature = "enterprise")]
     tokio::task::spawn(incidents::run());
-    // Register enterprise callbacks on every node. HTTP/background work can land on
-    // querier, ingester, or alert_manager nodes, so callbacks must be available everywhere.
+    // Register enterprise callbacks before durable consumers and scheduler startup.
+    // HTTP/background work can land on querier, ingester, or alert_manager nodes,
+    // so callbacks must be available everywhere before consumers start.
     #[cfg(feature = "enterprise")]
     {
         o2_enterprise::enterprise::llm_evaluations::eval_jobs::async_executor::register_score_writer(
@@ -668,6 +669,33 @@ pub async fn init() -> Result<(), anyhow::Error> {
                 })
             },
         );
+
+        o2_enterprise::enterprise::llm_evaluations::eval_jobs::scheduler::register_search_executor(
+            |org_id, stream_type, sql, start_time, end_time, limit| {
+                Box::pin(async move {
+                    let req = config::meta::search::Request {
+                        query: config::meta::search::Query {
+                            sql,
+                            start_time,
+                            end_time,
+                            size: limit as i64,
+                            track_total_hits: false,
+                            ..Default::default()
+                        },
+                        use_cache: false,
+                        ..Default::default()
+                    };
+                    let stream_type = config::meta::stream::StreamType::from(stream_type.as_str());
+                    crate::service::search::search("", &org_id, stream_type, None, &req)
+                        .await
+                        .map(|response| response.hits)
+                        .map_err(|e| anyhow::anyhow!(e))
+                })
+            },
+        );
+
+        o2_enterprise::enterprise::llm_evaluations::eval_jobs::async_executor::start_eval_task_consumers();
+        o2_enterprise::enterprise::llm_evaluations::eval_jobs::scheduler::start_eval_scheduler();
 
         o2_enterprise::enterprise::anomaly_detection::query_executor::register_query_executor(
             |org_id, sql, start, end, cfg_id, stream_type| {

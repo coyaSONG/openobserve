@@ -152,6 +152,17 @@
 
               <dt>{{ t("onlineEvals.job.detail.streamTypeLabel") }}</dt>
               <dd>{{ streamType }}</dd>
+
+              <dt>{{ t("onlineEvals.job.detail.targetScopeLabel") }}</dt>
+              <dd>{{ targetScopeLabel }}</dd>
+
+              <template v-if="completionWindow">
+                <dt>{{ t("onlineEvals.job.detail.idleWindowLabel") }}</dt>
+                <dd>{{ completionWindow.idleWindowSecs }}s</dd>
+
+                <dt>{{ t("onlineEvals.job.detail.maxAgeLabel") }}</dt>
+                <dd>{{ completionWindow.maxAgeSecs }}s</dd>
+              </template>
             </dl>
 
             <!-- Filter rendered as a code block with a header bar + copy action,
@@ -294,6 +305,86 @@
                 {{ samplingValue }}
               </dd>
             </dl>
+          </section>
+
+          <!-- Manual evaluation -->
+          <section class="flex flex-col gap-2 px-5">
+            <h4
+              class="m-0 pb-[0.375rem] inline-flex items-center gap-[0.375rem] text-[0.8125rem] font-semibold leading-[1.5] text-[var(--color-text-primary)] border-b border-b-[color-mix(in_srgb,var(--color-text-secondary)_12%,transparent)]"
+            >
+              {{ t("onlineEvals.job.detail.manualSection") }}
+            </h4>
+            <p class="m-0 text-[0.75rem] text-[var(--color-text-secondary)]">
+              {{ t("onlineEvals.job.detail.manualHelp") }}
+            </p>
+            <div class="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1">
+              <div class="job-detail-manual-field">
+                <label>{{ t("onlineEvals.job.detail.manualTargetIdLabel") }}</label>
+                <OInput
+                  v-model.trim="manualForm.targetId"
+                  size="sm"
+                  :placeholder="manualTargetPlaceholder"
+                  data-test="eval-job-manual-target-id-input"
+                />
+              </div>
+              <div v-if="targetScope === 'span'" class="job-detail-manual-field">
+                <label>{{ t("onlineEvals.job.detail.manualSpanIdLabel") }}</label>
+                <OInput
+                  v-model.trim="manualForm.spanId"
+                  size="sm"
+                  :placeholder="manualForm.targetId || 'span_id'"
+                  data-test="eval-job-manual-span-id-input"
+                />
+              </div>
+              <div class="job-detail-manual-field">
+                <label>{{ t("onlineEvals.job.detail.manualTraceIdLabel") }}</label>
+                <OInput
+                  v-model.trim="manualForm.traceId"
+                  size="sm"
+                  :placeholder="targetScope === 'trace' ? manualForm.targetId || 'trace_id' : 'trace_id'"
+                  data-test="eval-job-manual-trace-id-input"
+                />
+              </div>
+              <div v-if="targetScope !== 'trace'" class="job-detail-manual-field">
+                <label>{{ t("onlineEvals.job.detail.manualSessionIdLabel") }}</label>
+                <OInput
+                  v-model.trim="manualForm.sessionId"
+                  size="sm"
+                  :placeholder="targetScope === 'session' ? manualForm.targetId || 'session_id' : 'session_id'"
+                  data-test="eval-job-manual-session-id-input"
+                />
+              </div>
+              <div class="job-detail-manual-field col-span-2 max-[720px]:col-span-1">
+                <label>{{ t("onlineEvals.job.detail.manualReasonLabel") }}</label>
+                <OInput
+                  v-model.trim="manualForm.reason"
+                  size="sm"
+                  :placeholder="t('onlineEvals.job.detail.manualReasonPlaceholder')"
+                  data-test="eval-job-manual-reason-input"
+                />
+              </div>
+              <div class="job-detail-manual-field col-span-2 max-[720px]:col-span-1">
+                <label>{{ t("onlineEvals.job.detail.manualVariablesLabel") }}</label>
+                <OInput
+                  v-model="manualForm.variablesJson"
+                  type="textarea"
+                  size="sm"
+                  :rows="4"
+                  data-test="eval-job-manual-variables-input"
+                />
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <OButton
+                variant="primary"
+                size="sm-action"
+                :loading="manualSubmitting"
+                data-test="eval-job-manual-submit-btn"
+                @click="submitManualEval"
+              >
+                {{ t("onlineEvals.job.detail.manualSubmit") }}
+              </OButton>
+            </div>
           </section>
 
           <!-- Metadata -->
@@ -459,6 +550,7 @@ import { useI18n } from "vue-i18n";
 import { useStore } from "vuex";
 import OIcon from "@/lib/core/Icon/OIcon.vue";
 import OButton from "@/lib/core/Button/OButton.vue";
+import OInput from "@/lib/forms/Input/OInput.vue";
 import OTable from "@/lib/core/Table/OTable.vue";
 import OTag from "@/lib/core/Badge/OTag.vue";
 import ODrawer from "@/lib/overlay/Drawer/ODrawer.vue";
@@ -471,12 +563,16 @@ import DateTimePickerDashboard from "@/components/DateTimePickerDashboard.vue";
 import KpiCardsSkeleton from "./KpiCardsSkeleton.vue";
 import { copyToClipboard } from "@/utils/clipboard";
 import genAiAgentMappingService from "@/services/gen-ai-agent-mapping.service";
+import onlineEvalsService from "@/services/online-evals.service";
+import { toast } from "@/lib/feedback/Toast/useToast";
+import { showError } from "../utils/evalFormat";
 import type {
   EvalJob,
+  EvalTargetScope,
   Scorer,
   ScoreConfig,
 } from "@/services/online-evals.service";
-import { entityId } from "../utils/evalEntity";
+import { entityId, targetScopeOf } from "../utils/evalEntity";
 import { normalizeJobFilterCondition } from "../utils/jobFilter";
 import { buildConditionsString } from "@/utils/alerts/conditionsFormatter";
 import {
@@ -532,6 +628,94 @@ function valueOf<T = any>(
 const streamType = computed<string>(
   () => valueOf<string>(props.row, "streamType", "stream_type") ?? "traces",
 );
+
+const targetScope = computed<EvalTargetScope>(() => targetScopeOf(props.row));
+const targetScopeLabel = computed(() =>
+  t(`onlineEvals.job.targetScopes.${targetScope.value}`),
+);
+
+const completionWindow = computed<{ idleWindowSecs: number; maxAgeSecs: number } | null>(() => {
+  const cfg = targetScope.value === "trace"
+    ? valueOf<any>(props.row, "traceConfig", "trace_config")
+    : targetScope.value === "session"
+      ? valueOf<any>(props.row, "sessionConfig", "session_config")
+      : null;
+  if (!cfg) return null;
+  return {
+    idleWindowSecs: Number(valueOf<any>(cfg, "idleWindowSecs", "idle_window_secs") ?? 0),
+    maxAgeSecs: Number(valueOf<any>(cfg, "maxAgeSecs", "max_age_secs") ?? 0),
+  };
+});
+
+const manualForm = ref({
+  targetId: "",
+  spanId: "",
+  traceId: "",
+  sessionId: "",
+  reason: "",
+  variablesJson: "{}",
+});
+const manualSubmitting = ref(false);
+
+const manualTargetPlaceholder = computed(() => {
+  if (targetScope.value === "trace") return "trace_id";
+  if (targetScope.value === "session") return "session_id";
+  return "span_id";
+});
+
+function resetManualForm() {
+  manualForm.value = {
+    targetId: "",
+    spanId: "",
+    traceId: "",
+    sessionId: "",
+    reason: "",
+    variablesJson: "{}",
+  };
+}
+
+function parseManualVariables(): Record<string, any> {
+  const raw = manualForm.value.variablesJson.trim();
+  if (!raw) return {};
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(t("onlineEvals.job.detail.manualVariablesObjectError"));
+  }
+  return parsed;
+}
+
+async function submitManualEval() {
+  const targetId = manualForm.value.targetId.trim();
+  if (!targetId) {
+    showError(new Error(t("onlineEvals.job.detail.manualTargetRequired")), t("onlineEvals.job.detail.manualError"));
+    return;
+  }
+  manualSubmitting.value = true;
+  try {
+    const variables = parseManualVariables();
+    const payload = {
+      targetId,
+      spanId: targetScope.value === "span" ? manualForm.value.spanId.trim() || targetId : null,
+      traceId: targetScope.value === "trace" ? manualForm.value.traceId.trim() || targetId : manualForm.value.traceId.trim() || null,
+      sessionId: targetScope.value === "session" ? manualForm.value.sessionId.trim() || targetId : manualForm.value.sessionId.trim() || null,
+      variables,
+      reason: manualForm.value.reason.trim() || null,
+    };
+    const result = await onlineEvalsService.jobs.manualEval(orgId.value, String(props.row.id), payload);
+    toast({
+      variant: "success",
+      message: t("onlineEvals.job.detail.manualSuccess", { count: result.tasksCreated }),
+    });
+    resetManualForm();
+    await refreshRunsData();
+  } catch (err: any) {
+    showError(err, t("onlineEvals.job.detail.manualError"));
+  } finally {
+    manualSubmitting.value = false;
+  }
+}
+
+watch(() => props.row.id, resetManualForm);
 
 const normalizedFilter = computed(() => {
   const raw = valueOf<any>(props.row, "filterCondition", "filter_condition");
@@ -993,6 +1177,18 @@ function relativeTime(timestampMs: number): string {
   font-size: 0.8125rem;
   color: var(--color-text-primary, currentColor);
   word-break: break-word;
+}
+
+.job-detail-manual-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.job-detail-manual-field label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-secondary, var(--o2-text-secondary));
 }
 
 // Filter code block — mirrors the Alert History condition view (rounded,

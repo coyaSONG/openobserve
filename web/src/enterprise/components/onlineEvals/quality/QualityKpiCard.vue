@@ -4,17 +4,21 @@
     :data-test="`quality-kpi-${kpi.id}`"
   >
     <div class="flex flex-col gap-[0.25rem]">
-      <div class="kpi-label text-[0.7rem] font-semibold leading-normal font-semibold mb-[0.25rem]">
+      <div
+        class="kpi-label text-[0.7rem] font-semibold leading-normal font-semibold mb-[0.25rem]"
+      >
         {{ t(`onlineEvals.quality.kpis.${kpi.id}.title`) }}
       </div>
       <div class="flex items-baseline gap-[0.2rem]">
         <template v-if="kpi.value != null">
-          <span class="text-[1.4rem] font-bold leading-none text-[var(--o2-text-primary)]">
+          <span
+            class="text-[1.4rem] font-bold leading-none text-[var(--o2-text-primary)]"
+          >
             {{ bigNumber }}
           </span>
           <span
             v-if="unitLabel"
-            class="text-[0.8rem] font-semibold text-[var(--o2-text-secondary)] "
+            class="text-[0.8rem] font-semibold text-[var(--o2-text-secondary)]"
           >
             {{ unitLabel }}
           </span>
@@ -26,6 +30,23 @@
           {{ t("onlineEvals.quality.kpis.noData") }}
         </span>
       </div>
+      <div
+        v-if="kpi.id === 'scoreResults' && kpi.scopeCounts"
+        class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.65rem] font-medium text-[var(--o2-text-muted)]"
+        data-test="quality-kpi-scope-breakdown"
+      >
+        <span
+          v-for="scope in scopes"
+          :key="scope"
+          class="inline-flex items-center gap-1 [font-variant-numeric:tabular-nums]"
+          :data-test="`quality-kpi-scope-${scope}`"
+        >
+          <span>{{ t(`onlineEvals.quality.scopes.${scope}`) }}</span>
+          <span class="font-semibold text-[var(--o2-text-secondary)]">
+            {{ compactCount(kpi.scopeCounts[scope]) }}
+          </span>
+        </span>
+      </div>
       <!-- Always render the delta row even when prev is missing — keeps
            every card the same height. The body switches to a neutral
            "no prior data" hint instead of hiding the row, so the user
@@ -35,9 +56,12 @@
         v-if="kpi.value != null"
         class="text-[0.65rem] font-medium flex items-center gap-[0.25rem]"
         :class="{
-          'text-[#16a34a]': (delta != null ? trendSentiment : 'neutral') === 'good',
-          'text-[var(--o2-status-error-text,#c62828)]': (delta != null ? trendSentiment : 'neutral') === 'bad',
-          'text-[var(--o2-text-muted)]': (delta != null ? trendSentiment : 'neutral') === 'neutral',
+          'text-[#16a34a]':
+            (delta != null ? trendSentiment : 'neutral') === 'good',
+          'text-[var(--o2-status-error-text,#c62828)]':
+            (delta != null ? trendSentiment : 'neutral') === 'bad',
+          'text-[var(--o2-text-muted)]':
+            (delta != null ? trendSentiment : 'neutral') === 'neutral',
         }"
       >
         <template v-if="delta != null">
@@ -73,8 +97,14 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
+const scopes = ["span", "trace", "session"] as const;
+
 const trendSentiment = computed<"good" | "bad" | "neutral">(() => {
-  if (props.delta == null || props.kpi.healthyDirection === "neutral" || props.delta === 0) {
+  if (
+    props.delta == null ||
+    props.kpi.healthyDirection === "neutral" ||
+    props.delta === 0
+  ) {
     return "neutral";
   }
   const movedUp = props.delta > 0;
@@ -122,10 +152,16 @@ const unitLabel = computed(() => {
   return "";
 });
 
+function compactCount(value: number): string {
+  if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  return String(Math.round(value));
+}
+
 const sparkColor = computed(() => {
   if (trendSentiment.value === "good") return "#16a34a";
-  if (trendSentiment.value === "bad") return "var(--o2-status-error-text, #c62828)";
+  if (trendSentiment.value === "bad")
+    return "var(--o2-status-error-text, #c62828)";
   return "#3b82f6";
 });
 </script>
-

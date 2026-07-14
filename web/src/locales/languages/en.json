@@ -2287,7 +2287,12 @@
     "typeText": "Text",
     "sectionValueFormatting": "Value Formatting",
     "sectionFieldType": "Field Type",
-    "configSectionFieldOverridesAliases": ["Field Overrides", "Override Config", "Override", "Column Formatting"],
+    "configSectionFieldOverridesAliases": [
+      "Field Overrides",
+      "Override Config",
+      "Override",
+      "Column Formatting"
+    ],
     "sectionAlignment": "Alignment",
     "alignLeft": "Left",
     "alignCenter": "Center",
@@ -5278,7 +5283,7 @@
     "subtitle": {
       "llmInsights": "Track latency, errors, tokens, and cost across your LLM traffic",
       "sessions": "Browse and inspect agent sessions turn by turn",
-      "quality": "Score and track the quality of your LLM responses",
+      "quality": "Track score quality across span, trace, and session evaluations",
       "evalJobs": "Run and monitor evaluation jobs across your sessions",
       "scorers": "Create and manage the scorers that grade LLM outputs",
       "scoreConfigs": "Configure the scoring rubrics used by your evaluations"
@@ -5294,12 +5299,30 @@
       "costTrend": { "title": "Cost trend", "subtitle": "USD by model" },
       "tokenTrend": { "title": "Token trend", "subtitle": "tokens by model" },
       "spanTrend": { "title": "Span trend", "subtitle": "span count by kind" },
-      "latencyByModel": { "title": "Latency by model", "subtitle": "p50 / p90 / p95 / p99" },
-      "tracesOverTime": { "title": "Requests over time", "subtitle": "request count by service" },
-      "errorsOverTime": { "title": "Errors over time", "subtitle": "error count" },
-      "spansByModel": { "title": "Spans by model", "subtitle": "call count per model" },
-      "tokensByModel": { "title": "Tokens by model", "subtitle": "total tokens per model" },
-      "recentErrors": { "title": "Recent errors", "subtitle": "last 10 failed spans" }
+      "latencyByModel": {
+        "title": "Latency by model",
+        "subtitle": "p50 / p90 / p95 / p99"
+      },
+      "tracesOverTime": {
+        "title": "Requests over time",
+        "subtitle": "request count by service"
+      },
+      "errorsOverTime": {
+        "title": "Errors over time",
+        "subtitle": "error count"
+      },
+      "spansByModel": {
+        "title": "Spans by model",
+        "subtitle": "call count per model"
+      },
+      "tokensByModel": {
+        "title": "Tokens by model",
+        "subtitle": "total tokens per model"
+      },
+      "recentErrors": {
+        "title": "Recent errors",
+        "subtitle": "last 10 failed spans"
+      }
     }
   },
   "onlineEvals": {
@@ -5345,6 +5368,14 @@
     "quality": {
       "scopeLabel": "All quality dimensions in this workspace",
       "agentPlaceholder": "All agents",
+      "scopes": {
+        "filterLabel": "Score scope",
+        "filterHint": "Compare this Score Config across evaluation target scopes.",
+        "all": "All",
+        "span": "Span",
+        "trace": "Trace",
+        "session": "Session"
+      },
       "timeRange": {
         "label": "Time range",
         "last1h": "Past 1 hour",
@@ -5358,20 +5389,20 @@
       },
       "refresh": "Refresh",
       "kpis": {
-        "evaluated": {
-          "title": "Evaluated Spans",
+        "scoreResults": {
+          "title": "Score Results",
           "unit": "",
-          "hint": "Distinct span IDs in _llm_scores within the window"
+          "hint": "Latest score results across span, trace, and session evaluations in the window"
         },
         "evaluationCost": {
           "title": "Evaluation Cost",
           "unit": "$",
           "hint": "Sum of LLM Judge scorer cost in the window"
         },
-        "jobSuccess": {
-          "title": "Job Success",
+        "scorerSuccess": {
+          "title": "Scorer Success",
           "unit": "%",
-          "hint": "Online Eval Job run success rate"
+          "hint": "Successful scorer invocations as a percentage of all scorer invocations"
         },
         "scorerFailures": {
           "title": "Scorer Failures",
@@ -5379,9 +5410,9 @@
           "hint": "Failed scorer invocations in the window"
         },
         "latencyP95": {
-          "title": "Latency p95",
+          "title": "Scorer Latency p95",
           "unit": "s",
-          "hint": "Scorer-call p95 latency"
+          "hint": "95th percentile scorer invocation latency"
         },
         "vsPrev": "vs prev",
         "noData": "—"
@@ -5392,7 +5423,9 @@
         "noData": "No scores yet for this config in this window.",
         "empty": {
           "title": "Waiting for your first scores",
-          "description": "No scores have landed for this config in the selected time range. They'll appear here automatically once a scorer using it runs."
+          "titleScoped": "No {scope} scores in this window",
+          "description": "No scores have landed for this config in the selected time range. They'll appear here automatically once a scorer using it runs.",
+          "descriptionScoped": "No {scope} scores have landed for this config in the selected time range. Choose another scope or widen the time range."
         },
         "drillTitle": "Drill to traces",
         "trendTitle": "Trend",
@@ -5401,12 +5434,16 @@
         "compositionTitle": "Composition over time",
         "categoryDistributionTitle": "Category distribution",
         "passRateTitle": "Pass rate over time",
+        "healthyRateTitle": "Healthy rate over time",
+        "trueRateTitle": "True rate over time",
         "trueFalseTitle": "True vs False",
         "legendAvg": "Avg",
         "legendP95": "p95",
         "legendThreshold": "threshold {direction} {value}",
         "legendHealthy": "healthy",
         "legendUnhealthy": "unhealthy",
+        "legendHealthyRate": "Healthy rate",
+        "legendTrueRate": "True rate",
         "kpis": {
           "average": "Average",
           "p50": "P50",
@@ -5414,7 +5451,44 @@
           "p50p95": "P50 / P95",
           "unhealthy": "Unhealthy",
           "healthy": "Healthy",
-          "coverage": "Coverage"
+          "trueRate": "True rate",
+          "falseRate": "False rate",
+          "coverage": "Coverage",
+          "targetsScored": "Targets scored"
+        },
+        "health": {
+          "title": "Health status",
+          "noThreshold": "No healthy threshold is configured. Scores cannot be classified as healthy or degrading yet.",
+          "thresholdOnly": "Healthy if {threshold}",
+          "summary": "{percent}% below threshold · Healthy if {threshold}"
+        }
+      },
+      "runs": {
+        "title": "Evaluation scores",
+        "hint": "Scores and reasoning come from _llm_scores. Select a score to open its evaluator trace for further investigation.",
+        "filterLabel": "Filter evaluation scores",
+        "footerTitle": "Evaluation Scores",
+        "openTrace": "Open evaluator trace",
+        "openScoreTrace": "Open the evaluator trace for score {score}",
+        "noThresholdHint": "Set a healthy threshold on this Score Config to classify and highlight unhealthy scores.",
+        "noReasoning": "No reasoning recorded",
+        "unknownScope": "Unknown scope",
+        "queryError": "Evaluation scores could not be refreshed. The last successful page is still shown.",
+        "empty": "No evaluation scores in this time range.",
+        "emptyUnhealthy": "No unhealthy scores in this time range.",
+        "filters": {
+          "all": "All scores",
+          "unhealthy": "Unhealthy"
+        },
+        "health": {
+          "healthy": "Healthy",
+          "unhealthy": "Unhealthy"
+        },
+        "columns": {
+          "time": "Evaluated",
+          "result": "Score",
+          "reasoning": "Reasoning",
+          "target": "Target"
         }
       },
       "sidebar": {
@@ -5435,13 +5509,26 @@
         "waitingPrimaryCta": "Open Eval Jobs",
         "waitingRefreshCta": "Refresh",
         "noThreshold": "no threshold",
+        "status": {
+          "healthy": "Healthy",
+          "unhealthy": "Needs attention",
+          "noThreshold": "Threshold not set",
+          "noData": "No score data"
+        },
+        "health": {
+          "thresholdSummary": "{percent}% below · Healthy if {threshold}",
+          "noThresholdHint": "Set a healthy threshold",
+          "noDataHint": "No scores in this window"
+        },
         "columns": {
+          "health": "Health",
           "scoreConfig": "Score Config",
           "type": "Type",
+          "quality": "Quality",
           "totalScores": "Total Scores",
-          "coverage": "Coverage",
+          "scopeMix": "Scope Mix",
           "unhealthy": "Unhealthy",
-          "trend": "Trend",
+          "volumeTrend": "Volume Trend",
           "threshold": "Healthy if",
           "updated": "Updated"
         }
@@ -5768,7 +5855,7 @@
       "editTitleRemote": "Edit Remote Scorer",
       "editTitleLlm": "Edit LLM Judge Scorer",
       "subtitleRemote": "Call an HTTP endpoint you host. We render the request, you return a score.",
-      "subtitleLlm": "A language model judges each trace using the prompt you provide.",
+      "subtitleLlm": "A language model judges each evaluation target using the prompt you provide.",
       "descriptionPlaceholder": "A short summary of what this scorer measures.",
       "producesScoreHelp": "What dimension does this scorer measure?",
       "providerHelp": "Choose the LLM Provider this judge calls. Manage providers in {settingsLink}.",
@@ -5783,8 +5870,51 @@
       "rangeLabel": "Range:",
       "healthyLabel": "Healthy:",
       "typeLabel": "Type:",
-      "promptVariablesLabel": "Variables:",
-      "promptHelp": "Focus on the evaluation logic. Use {inputVar} and {outputVar} as placeholders.",
+      "promptVariablesLabel": "Variables in this prompt:",
+      "promptHelp": "Use {inputVar} and {outputVar} for input and output values. Their source is configured when this scorer is added to an Eval Job.",
+      "promptVariableGuide": {
+        "title": "Evaluation View variables",
+        "description": "The design defines five bounded View Components. Scorers are scope-independent; the Eval Job scope determines how each value is supplied.",
+        "viewComponentBadge": "View Component",
+        "columns": {
+          "variable": "Prompt variable"
+        },
+        "scopes": {
+          "span": "Span",
+          "trace": "Trace",
+          "session": "Session"
+        },
+        "statuses": {
+          "jobMapped": "Map in Eval Job",
+          "systemProvided": "System provided",
+          "requiresSelector": "System provided · requires Span Selector",
+          "selectorRequired": "Span Selector required",
+          "unavailable": "Not available"
+        },
+        "variables": {
+          "inputOutput": {
+            "span": "Map these variables to the span fields that contain the desired input and output.",
+            "trace": "Bounded input and output from the trace's root span.",
+            "session": "The design does not define root input or output for a multi-trace session."
+          },
+          "statistics": {
+            "span": "Map this name like any other scorer variable when evaluating a single span.",
+            "trace": "Bounded trace metrics including span count, duration, LLM and tool calls, errors, tokens, and cost.",
+            "session": "Bounded session metrics including trace and turn counts, duration, and errors."
+          },
+          "spans": {
+            "span": "Map this name like any other scorer variable when evaluating a single span.",
+            "trace": "A bounded, filtered subset of trace spans. Its filter and fields come from the Eval Job's Span Selector.",
+            "session": "The design does not define selected-span evidence at session scope."
+          },
+          "steps": {
+            "span": "Map this name like any other scorer variable when evaluating a single span.",
+            "trace": "A bounded, time-ordered span trajectory; the middle is folded when the trace exceeds the item limit.",
+            "session": "A bounded, time-ordered sequence of traces represented as conversation turns."
+          }
+        },
+        "indexDescription": "{spansVar} and {stepsVar} are inserted as bounded JSON arrays. Reference the whole variable; indexed template access such as {indexedVar} is not part of the documented contract and is not supported."
+      },
       "identitySection": "Identity",
       "judgeSection": "Judge configuration",
       "endpointSection": "Endpoint",
@@ -5896,6 +6026,9 @@
         "targetSection": "Target",
         "streamLabel": "Stream",
         "streamTypeLabel": "Stream Type",
+        "targetScopeLabel": "Target Scope",
+        "idleWindowLabel": "Idle Window",
+        "maxAgeLabel": "Max Age",
         "filterLabel": "Filter",
         "filterEmpty": "No filter — every span is evaluated",
         "scorersSection": "Scorers",
@@ -5912,6 +6045,20 @@
         "samplingAll": "Evaluate every match",
         "samplingRate": "Random sample by rate",
         "samplingCount": "First N matches",
+        "manualSection": "Manual Evaluation",
+        "manualHelp": "Queue this job's scorers for one explicit target. Manual runs bypass automatic sampling and record the reason on the score metadata.",
+        "manualTargetIdLabel": "Target ID",
+        "manualSpanIdLabel": "Span ID",
+        "manualTraceIdLabel": "Trace ID",
+        "manualSessionIdLabel": "Session ID",
+        "manualReasonLabel": "Reason",
+        "manualReasonPlaceholder": "Why are you re-running this target?",
+        "manualVariablesLabel": "Variables JSON",
+        "manualVariablesObjectError": "Variables must be a JSON object",
+        "manualTargetRequired": "Target ID is required",
+        "manualSubmit": "Run Manual Eval",
+        "manualSuccess": "Queued {count} evaluation task(s)",
+        "manualError": "Manual evaluation failed",
         "metadataSection": "Metadata",
         "versionLabel": "Version",
         "pipelineLabel": "Pipeline ID",
@@ -5960,6 +6107,7 @@
         "name": "Name",
         "status": "Status",
         "stream": "Stream",
+        "targetScope": "Scope",
         "scorers": "Scorers",
         "successRate": "Success rate",
         "created": "Created",
@@ -5975,7 +6123,7 @@
       "descriptionPlaceholder": "What does this job monitor?",
       "samplingValueHelp": "JSON: rate is a number 0-1, count is a positive integer.",
       "samplingValueAllHelp": "Not applicable when mode is All — every matched event will be evaluated.",
-      "samplingHelp": "Apply after Filter. Controls cost — only matched spans count toward the rate.",
+      "samplingHelp": "Apply after Filter. Controls cost by sampling matched evaluation targets before task creation.",
       "presets": {
         "label": "Quick presets",
         "rootSpans": "Root spans only",
@@ -5999,6 +6147,19 @@
       "streamPlaceholder": "Select Stream Name",
       "streamTypeLabel": "Stream type",
       "streamTypePlaceholder": "traces",
+      "targetScopeLabel": "Target scope",
+      "targetScopes": {
+        "span": "Span",
+        "trace": "Trace",
+        "session": "Session"
+      },
+      "targetScopeHelp": {
+        "span": "Evaluate each matching span independently.",
+        "trace": "Evaluate a whole trace after the completion window closes.",
+        "session": "Evaluate a session across traces after the completion window closes."
+      },
+      "idleWindowLabel": "Idle window (seconds)",
+      "maxAgeLabel": "Max age (seconds)",
       "descriptionLabel": "Description",
       "samplingModeLabel": "Sampling mode",
       "samplingValueLabel": "Sampling value JSON",
@@ -6009,7 +6170,11 @@
       },
       "scorerPicker": {
         "title": "Scorers",
-        "hint": "Select one or more scorers to run for every matched span.",
+        "hint": {
+          "span": "Select one or more scorers to run for every matching span.",
+          "trace": "Select one or more scorers to run for every eligible trace.",
+          "session": "Select one or more scorers to run for every eligible session."
+        },
         "meta": "{type} · v{version}",
         "placeholder": "Select Scorers",
         "searchPlaceholder": "Search scorers…",
@@ -6017,21 +6182,76 @@
       },
       "filter": {
         "title": "Filter condition",
-        "hint": "Only spans matching this condition enter sampling and scoring."
+        "hint": {
+          "span": "Only spans matching this condition enter sampling and scoring.",
+          "trace": "A trace becomes eligible when at least one of its spans matches this condition.",
+          "session": "A session becomes eligible when at least one span in the session matches this condition."
+        }
       },
       "inputMapping": {
         "title": "Input mapping",
-        "hint": "Map span fields into each scorer template variable.",
+        "hint": {
+          "span": "Map any span field into each scorer template variable.",
+          "trace": "System-provided trace variables are filled automatically. Map any remaining scorer variables below.",
+          "session": "System-provided session variables are filled automatically. Map any remaining scorer variables below."
+        },
         "selectScorers": "Select scorers to configure their mappings.",
         "noVariables": "This scorer has no template variables to map.",
-        "variableCount": "{count} variables"
+        "variableCount": "{count} variables",
+        "systemProvided": {
+          "title": "System-provided variables for {scope} evaluation",
+          "description": "OpenObserve builds these bounded View Components when the target is evaluated. If a scorer prompt references them, no field mapping is needed.",
+          "viewComponentBadge": "View Component",
+          "badge": "System provided",
+          "selectorRequired": "Span Selector required",
+          "columns": {
+            "variable": "Prompt variable",
+            "source": "Source",
+            "description": "Value supplied"
+          },
+          "variables": {
+            "input": {
+              "trace": "Bounded input from the trace's root span."
+            },
+            "output": {
+              "trace": "Bounded output from the trace's root span."
+            },
+            "statistics": {
+              "trace": "Bounded trace metrics including span count, duration, LLM and tool calls, errors, tokens, and cost.",
+              "session": "Bounded session metrics including trace and turn counts, duration, and errors."
+            },
+            "spans": {
+              "trace": "A bounded, filtered span subset supplied by the job's Span Selector."
+            },
+            "steps": {
+              "trace": "A bounded, time-ordered span trajectory; the middle is folded when the trace exceeds the item limit.",
+              "session": "A bounded, time-ordered sequence of traces represented as conversation turns."
+            }
+          }
+        }
       },
       "preview": {
-        "title": "Matched Spans",
-        "hint": "Once you've picked a stream and filter, this panel will show how many spans your job will match.",
-        "matchedSuffix": "spans matched · last 24h",
+        "scopes": {
+          "span": {
+            "title": "Matched Spans",
+            "hint": "Once you've picked a stream and filter, this panel will show how many spans your job will match.",
+            "matchedSuffix": "spans matched · last 24h",
+            "matchedLoading": "Counting matched spans…"
+          },
+          "trace": {
+            "title": "Matched Traces",
+            "hint": "Once you've picked a stream and filter, this panel will show how many traces your job will match.",
+            "matchedSuffix": "traces matched · last 24h",
+            "matchedLoading": "Counting matched traces…"
+          },
+          "session": {
+            "title": "Matched Sessions",
+            "hint": "Once you've picked a stream and filter, this panel will show how many sessions your job will match.",
+            "matchedSuffix": "sessions matched · last 24h",
+            "matchedLoading": "Counting matched sessions…"
+          }
+        },
         "matchedError": "Couldn't load the match count",
-        "matchedLoading": "Counting matched spans…",
         "matchedIncomplete": "Finish the filter condition to update the count.",
         "summaryTitle": "Summary",
         "summaryName": "Name",
