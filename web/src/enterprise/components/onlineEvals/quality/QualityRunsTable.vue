@@ -89,6 +89,7 @@
       :row-class="runRowClass"
       :get-row-status-color="runStatusColor"
       data-test="quality-runs-table"
+      @row-click="openRun"
       @pagination-change="emit('pagination-change', $event)"
     >
       <template #cell-timestampMs="{ row }">
@@ -99,31 +100,14 @@
       </template>
 
       <template #cell-resultDisplay="{ row }">
-        <button
-          type="button"
-          class="flex flex-col items-start gap-0.5 rounded px-1 py-0.5 text-left leading-tight transition-colors hover:bg-[color-mix(in_srgb,var(--color-text-secondary)_9%,transparent)] disabled:cursor-default disabled:hover:bg-transparent"
-          :disabled="!canOpen(row)"
-          :aria-label="
-            t('onlineEvals.quality.runs.openScoreTrace', {
-              score: row.resultDisplay,
-            })
-          "
-          :title="
-            canOpen(row) ? t('onlineEvals.quality.runs.openTrace') : undefined
-          "
-          data-test="quality-run-score-link"
-          @click.stop="openRun(row)"
-        >
+        <div class="flex flex-col items-start gap-0.5 leading-tight">
           <span
             class="font-semibold [font-variant-numeric:tabular-nums]"
-            :class="[
+            :class="
               row.isUnhealthy
                 ? 'text-[var(--o2-status-error-text,#dc2626)]'
-                : 'text-[var(--o2-text-primary)]',
-              canOpen(row)
-                ? 'underline decoration-dotted underline-offset-2'
-                : '',
-            ]"
+                : 'text-[var(--o2-text-primary)]'
+            "
           >
             {{ row.resultDisplay }}
           </span>
@@ -138,7 +122,7 @@
           >
             {{ t(`onlineEvals.quality.runs.health.${row.health}`) }}
           </span>
-        </button>
+        </div>
       </template>
 
       <template #cell-reasoning="{ row }">
@@ -162,6 +146,24 @@
             :title="targetIdentity(row)"
           >
             {{ shortId(targetIdentity(row)) }}
+          </span>
+        </div>
+      </template>
+
+      <template #cell-agentName="{ row }">
+        <div class="flex min-w-0 flex-col items-start gap-0.5 leading-tight">
+          <span
+            class="max-w-full truncate text-[11px] text-[var(--o2-text-primary)]"
+            :title="agentLabel(row)"
+          >
+            {{ agentLabel(row) }}
+          </span>
+          <span
+            v-if="row.agentName && row.agentId"
+            class="max-w-full truncate font-mono text-[10px] text-[var(--o2-text-muted)]"
+            :title="row.agentId"
+          >
+            {{ shortId(row.agentId) }}
           </span>
         </div>
       </template>
@@ -261,12 +263,24 @@ const columns = computed(() => [
     size: 190,
     meta: { align: "left" },
   },
+  {
+    id: "agentName",
+    header: t("onlineEvals.quality.runs.columns.agent"),
+    accessorKey: "agentName",
+    sortable: false,
+    size: 180,
+    meta: { align: "left" },
+  },
 ]);
 
 function runRowClass(row: QualityRunRow): string {
-  return row.isUnhealthy
-    ? "quality-run-row quality-run-row--unhealthy"
-    : "quality-run-row";
+  return [
+    "quality-run-row",
+    canOpen(row) ? "quality-run-row--clickable" : "",
+    row.isUnhealthy ? "quality-run-row--unhealthy" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function runStatusColor(row: QualityRunRow): string | undefined {
@@ -288,6 +302,12 @@ function formatTimestamp(timestampMs: number): string {
 
 function reasoningFor(row: QualityRunRow): string {
   return row.reasoning || t("onlineEvals.quality.runs.noReasoning");
+}
+
+function agentLabel(row: QualityRunRow): string {
+  return (
+    row.agentName || row.agentId || t("onlineEvals.quality.runs.unknownAgent")
+  );
 }
 
 function scopeLabel(scope: QualityRunRow["targetScope"]): string {
@@ -325,5 +345,9 @@ function shortId(value: string): string {
 
 :deep(.quality-run-row--unhealthy > td) {
   background-color: transparent;
+}
+
+:deep(.quality-run-row--clickable) {
+  cursor: pointer;
 }
 </style>

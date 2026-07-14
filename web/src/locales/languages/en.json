@@ -5465,13 +5465,12 @@
       },
       "runs": {
         "title": "Evaluation scores",
-        "hint": "Scores and reasoning come from _llm_scores. Select a score to open its evaluator trace for further investigation.",
+        "hint": "Scores and reasoning come from _llm_scores. Select a run to open its evaluator trace for further investigation.",
         "filterLabel": "Filter evaluation scores",
         "footerTitle": "Evaluation Scores",
-        "openTrace": "Open evaluator trace",
-        "openScoreTrace": "Open the evaluator trace for score {score}",
         "noThresholdHint": "Set a healthy threshold on this Score Config to classify and highlight unhealthy scores.",
         "noReasoning": "No reasoning recorded",
+        "unknownAgent": "Unknown agent",
         "unknownScope": "Unknown scope",
         "queryError": "Evaluation scores could not be refreshed. The last successful page is still shown.",
         "empty": "No evaluation scores in this time range.",
@@ -5488,7 +5487,8 @@
           "time": "Evaluated",
           "result": "Score",
           "reasoning": "Reasoning",
-          "target": "Target"
+          "target": "Target",
+          "agent": "Agent"
         }
       },
       "sidebar": {

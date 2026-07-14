@@ -56,6 +56,8 @@ export interface QualityRunRow {
   targetSessionId: string;
   targetStream: string;
   targetStreamType: string;
+  agentName: string;
+  agentId: string;
   scorerId: string;
   jobId: string;
   latencyMs: number | null;
@@ -75,6 +77,8 @@ export interface RawQualityScoreRow {
   session_id?: string | null;
   source_stream?: string | null;
   source_stream_type?: string | null;
+  agent_name?: string | null;
+  agent_id?: string | null;
   scorer_id?: string | null;
   job_id?: string | null;
   value_numeric?: number | string | null;
@@ -174,6 +178,8 @@ export function buildQualityRunsSql(
     "  session_id,",
     "  source_stream,",
     "  source_stream_type,",
+    "  agent_name,",
+    "  agent_id,",
     "  scorer_id,",
     "  job_id,",
     "  value_numeric,",
@@ -285,6 +291,8 @@ export function mapQualityRunRow(
     targetSessionId: String(raw.session_id ?? ""),
     targetStream: String(raw.source_stream ?? ""),
     targetStreamType: String(raw.source_stream_type ?? "traces"),
+    agentName: String(raw.agent_name ?? ""),
+    agentId: String(raw.agent_id ?? ""),
     scorerId: String(raw.scorer_id ?? ""),
     jobId: String(raw.job_id ?? ""),
     latencyMs: null,

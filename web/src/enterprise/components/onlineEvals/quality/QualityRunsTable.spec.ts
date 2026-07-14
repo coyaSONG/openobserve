@@ -19,9 +19,9 @@ const OTableStub = defineComponent({
     totalCount: { type: Number, default: 0 },
   },
   template: `
-    <div data-test="stub-scores-table">
+    <div data-test="stub-scores-table" @click="$emit('row-click', data[0])">
       <span data-test="stub-row-count">{{ data.length }}</span>
-      <slot v-if="data.length" name="cell-resultDisplay" :row="data[0]" />
+      <slot v-if="data.length" name="cell-agentName" :row="data[0]" />
     </div>
   `,
 });
@@ -49,6 +49,8 @@ function run(
     targetSessionId: "",
     targetStream: "default",
     targetStreamType: "traces",
+    agentName: "Support agent",
+    agentId: "support-agent",
     scorerId: "scorer-1",
     jobId: "job-1",
     latencyMs: null,
@@ -114,7 +116,7 @@ describe("QualityRunsTable", () => {
     expect(reasoningColumn.header).toBe("Reasoning");
   });
 
-  it("opens the evaluator trace when the score is clicked", async () => {
+  it("opens the evaluator trace when the run row is clicked", async () => {
     const wrapper = mountTable({
       id: "config-1",
       name: "Answer relevance",
@@ -122,11 +124,27 @@ describe("QualityRunsTable", () => {
       healthy_threshold: { direction: "gte", value: 0.7 },
     } as ScoreConfig);
 
-    await wrapper.get('[data-test="quality-run-score-link"]').trigger("click");
+    await wrapper.get('[data-test="stub-row-count"]').trigger("click");
     expect(wrapper.emitted("open-run")?.[0]?.[0]).toMatchObject({
       id: "healthy",
       evaluatorTraceId: "trace-healthy",
     });
+  });
+
+  it("renders the agent column from the score row", () => {
+    const wrapper = mountTable({
+      id: "config-1",
+      name: "Answer relevance",
+      data_type: "numeric",
+      healthy_threshold: { direction: "gte", value: 0.7 },
+    } as ScoreConfig);
+    const table = wrapper.findComponent(OTableStub);
+
+    const agentColumn = (table.props("columns") as any[]).find(
+      (column) => column.id === "agentName",
+    );
+    expect(agentColumn.header).toBe("Agent");
+    expect(wrapper.text()).toContain("Support agent");
   });
 
   it("disables unhealthy filtering until a threshold is configured", () => {

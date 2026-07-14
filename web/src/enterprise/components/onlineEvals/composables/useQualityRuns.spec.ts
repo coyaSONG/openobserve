@@ -49,6 +49,8 @@ describe("Quality score SQL", () => {
     expect(sql).toContain("value_categorical");
     expect(sql).toContain("value_boolean");
     expect(sql).toContain("reasoning");
+    expect(sql).toContain("agent_name");
+    expect(sql).toContain("agent_id");
     expect(sql).toContain("evaluator_trace_id");
     expect(sql).toContain("agent_id = 'agent-1'");
     expect(sql).toContain("= 'trace'");
@@ -89,6 +91,8 @@ describe("quality score mapping", () => {
         target_id: "target-trace",
         trace_id: "target-trace",
         source_stream: "default",
+        agent_name: "Support agent",
+        agent_id: "support-agent",
         value_numeric: "0.42",
         reasoning: "The response omitted the requested evidence.",
       },
@@ -104,6 +108,8 @@ describe("quality score mapping", () => {
       result: 0.42,
       resultDisplay: "0.42",
       reasoning: "The response omitted the requested evidence.",
+      agentName: "Support agent",
+      agentId: "support-agent",
       health: "unhealthy",
       isUnhealthy: true,
     });
@@ -144,9 +150,14 @@ describe("quality score mapping", () => {
     expect(categorical).toMatchObject({
       result: "low",
       reasoning: "missed constraints",
+      resultDisplay: "low",
       isUnhealthy: true,
     });
-    expect(boolean).toMatchObject({ result: false, isUnhealthy: true });
+    expect(boolean).toMatchObject({
+      result: false,
+      resultDisplay: "false",
+      isUnhealthy: true,
+    });
   });
 });
 
@@ -158,6 +169,8 @@ describe("useQualityRuns", () => {
         {
           id: "score-1",
           evaluator_trace_id: "evaluation-trace",
+          agent_name: "Support agent",
+          agent_id: "support-agent",
           value_numeric: 0.95,
           reasoning: "complete",
         },
@@ -192,6 +205,8 @@ describe("useQualityRuns", () => {
       result: 0.95,
       reasoning: "complete",
       evaluatorTraceId: "evaluation-trace",
+      agentName: "Support agent",
+      agentId: "support-agent",
       health: "healthy",
     });
   });
