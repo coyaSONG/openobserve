@@ -85,6 +85,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
           <MobileSessionPlayer
             v-if="isMobileReplay"
             :segments="segments"
+            :events="segmentEvents"
             class="h-full"
           />
           <VideoPlayer
